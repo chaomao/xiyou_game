@@ -17,14 +17,20 @@ const dev = q.has('dev');
 
 function baguaPedestal() {
   const g = new THREE.Group();
-  const bronze = pbr({ alb: '#5C6B57', metal: 0.72, rough: 0.42, bump: 0.18, rim: 0.55, paint: 5, emi: '#1a2418', emiK: 0.12 });
-  const gold = pbr({ alb: '#C5A059', metal: 0.86, rough: 0.26, bump: 0.08, rim: 0.7, paint: 5, emi: '#D9A13B', emiK: 0.6 });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.68, 0.12, 48), bronze);
-  disc.position.y = 0.06;
+  const bronze = pbr({ alb: '#1C1614', metal: 0.42, rough: 0.48, bump: 0.16, rim: 0.55, paint: 5, emi: '#2a1408', emiK: 0.04 });
+  const gold = pbr({ alb: '#D4B06A', metal: 0.86, rough: 0.28, bump: 0.06, rim: 0.72, paint: 5, emi: '#8a5a18', emiK: 0.10 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.74, 0.16, 56), bronze);
+  disc.position.y = 0.08;
   g.add(disc);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.035, 8, 48), gold);
-  ring.rotation.x = Math.PI / 2; ring.position.y = 0.13;
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.82, 0.06, 56), bronze);
+  lip.position.y = 0.02;
+  g.add(lip);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.028, 10, 56), gold);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.17;
   g.add(ring);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.016, 8, 40), gold);
+  inner.rotation.x = Math.PI / 2; inner.position.y = 0.17;
+  g.add(inner);
   const runes = new THREE.Group();
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2;
@@ -34,9 +40,12 @@ function baguaPedestal() {
     runes.add(bar);
   }
   g.add(runes);
-  const outer = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.025, 8, 40), glow({ col: '#D9A13B', k: 1.4, soft: 1.2 }));
+  const outer = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.022, 8, 40), glow({ col: '#D9A13B', k: 0.10, soft: 1.25 }));
   outer.rotation.x = Math.PI / 2; outer.position.y = 0.08;
   g.add(outer);
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.10, 48), pbr({ alb: '#120E10', metal: 0.22, rough: 0.62, bump: 0.10, rim: 0.35, paint: 5 }));
+  dais.position.y = -0.04;
+  g.add(dais);
   g.userData = { runes, outer };
   return g;
 }
@@ -81,7 +90,7 @@ async function main() {
     if (qualityBtn) qualityBtn.textContent = q === 'low' ? '低' : '高';
   };
   qualityBtn?.addEventListener('click', () => applyQuality(E.quality === 'low' ? 'high' : 'low'));
-  applyQuality('high');
+  applyQuality(E.quality === 'low' ? 'low' : 'high');
   const input = createInput(canvas);
 
   const W = {
@@ -112,10 +121,10 @@ async function main() {
   E.scene.add(pedestal);
 
   const rim = {
-    wukong: { x: 2.2, y: 1.1, z: 0.2 },
-    bajie: { x: 1.4, y: 0.4, z: 1.8 },
-    wujing: { x: 0.3, y: 1.4, z: 1.2 },
-    longma: { x: 0.4, y: 1.1, z: 1.8 },
+    wukong: { x: 1.15, y: 0.72, z: 0.28 },
+    bajie: { x: 0.85, y: 0.42, z: 1.05 },
+    wujing: { x: 0.28, y: 0.95, z: 0.82 },
+    longma: { x: 0.32, y: 0.78, z: 1.05 },
   };
 
   function clearShow() {
@@ -124,8 +133,12 @@ async function main() {
   function buildShow() {
     clearShow();
     showcase = createHero(HEROES[selectI].id);
-    showcase.position.set(1.15, 1.24, 0);
+    const showScale = selectI === 1 ? 1.16 : 1.26;
+    const spineY = selectI === 1 ? -0.50 : selectI === 2 ? -0.48 : selectI === 3 ? -0.44 : -0.42;
+    // 云座相对 HeroRoot 约在 y=-1.02，抬到法阵顶面之上。
+    showcase.position.set(1.15, 0.24 + 1.02 * showScale, 0);
     showcase.rotation.y = yawShow;
+    showcase.scale.setScalar(showScale);
     E.scene.add(showcase);
   }
 
@@ -251,11 +264,16 @@ async function main() {
       cam.lookAt(0, 1.05, 0);
       cam.fov = 42;
       world.update(dt * 0.35, t, new THREE.Vector3(0, 8, -20));
+      U.uKeyDir.value.set(-0.62, 0.70, 0.36).normalize();
+      U.uKeyCol.value.set(1.18, 0.92, 0.68);
+      U.uAmbSky.value.set(0.07, 0.045, 0.09);
+      U.uAmbGnd.value.set(0.10, 0.040, 0.024);
+      U.uRimCol.value.set(0.55, 0.92, 1.35);
       const id = HEROES[selectI].id;
       E.setLights([
-        { pos: new THREE.Vector3(-3, 4, 3), color: { x: 2.4, y: 1.7, z: 0.9 }, radius: 14 },
-        { pos: new THREE.Vector3(2.5, 2.8, -3), color: rim[id], radius: 10 },
-        { pos: new THREE.Vector3(1.15, -0.2, 0.8), color: { x: 1.6, y: 0.45, z: 0.12 }, radius: 4 },
+        { pos: new THREE.Vector3(-2.8, 4.4, 4.2), color: { x: 1.55, y: 1.18, z: 0.78 }, radius: 12 },
+        { pos: new THREE.Vector3(3.8, 2.8, -1.8), color: rim[id], radius: 11 },
+        { pos: new THREE.Vector3(1.15, 0.15, 1.4), color: { x: 0.72, y: 0.28, z: 0.10 }, radius: 4.6 },
       ]);
     } else if (screen === 'play' || screen === 'pause') {
       if (screen === 'pause') {
@@ -304,9 +322,15 @@ async function main() {
           shL: play.boss.userData.shL?.userData.hp <= 0, shR: play.boss.userData.shR?.userData.hp <= 0,
         } : null,
       });
+      U.uKeyDir.value.set(-0.46, 0.70, 0.52).normalize();
+      U.uKeyCol.value.set(1.28, 0.98, 0.72);
+      U.uAmbSky.value.set(0.12, 0.07, 0.11);
+      U.uAmbGnd.value.set(0.14, 0.055, 0.028);
+      U.uRimCol.value.set(1.35, 0.78, 0.36);
       E.setLights([
-        { pos: P.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), color: { x: 1.4, y: 0.8, z: 0.28 }, radius: 10 },
-        play.boss ? { pos: play.boss.position.clone().add(new THREE.Vector3(0, 8, 4)), color: { x: 2.2, y: 0.55, z: 0.12 }, radius: 28 } : null,
+        { pos: P.pos.clone().add(new THREE.Vector3(-1.8, 2.6, 2.4)), color: { x: 1.72, y: 1.28, z: 0.78 }, radius: 14 },
+        { pos: P.pos.clone().add(new THREE.Vector3(2.2, 0.8, -1.6)), color: { x: 0.48, y: 0.86, z: 1.22 }, radius: 11 },
+        play.boss ? { pos: play.boss.position.clone().add(new THREE.Vector3(0, 12, 18)), color: { x: 2.85, y: 1.72, z: 0.72 }, radius: 56 } : { pos: P.pos.clone().add(new THREE.Vector3(0, -6, 0)), color: { x: 1.35, y: 0.42, z: 0.12 }, radius: 16 },
       ].filter(Boolean));
       if (!P.alive) {
         ui.end(false, play.stats());
@@ -357,7 +381,7 @@ async function main() {
         screen, hero: P.hero, lives: P.lives, power: P.power, bombs: P.bombs, score: P.score,
         pos: P.pos.toArray().map(x => +x.toFixed(2)), foes: play.foes.filter(f => f.alive).length,
         bullets: vfx.eBullets.filter(b => b.alive).length, boss: play.boss ? play.boss.userData.phase : 0,
-        fps: fps.v, ready: G.ready,
+        fps: fps.v, ready: G.ready, drawCalls: E.drawCalls || 0, triangles: E.triangles || 0,
       };
     },
     perf(n = 90) {

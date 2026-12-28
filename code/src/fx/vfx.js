@@ -25,12 +25,18 @@ function bulletMaterial(pass) {
     blendDst: pass < 0.5 ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor,
     uniforms: { ...U, uPass: f(pass) },
     vertexShader: /* glsl */ `
+      precision highp float;
       in vec3 iCenter; in float iRadius; in vec3 iColor; in vec4 iParams; in vec3 iDir;
       out vec2 vUv; out vec3 vColor; out vec4 vParams;
       void main(){
         vUv = uv * 2.0 - 1.0;
         vColor = iColor; vParams = iParams;
         vec4 viewCenter = modelViewMatrix * vec4(iCenter, 1.0);
+        // 弹体贴到近平面时透视放大会把墨环拉成整屏黑块，直接裁掉。
+        if (viewCenter.z > -0.85 || iRadius <= 0.0) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
         vec2 corner = position.xy * 2.0;
         float stretch = clamp(iParams.y, 1.0, 1.6);
         vec2 axis = (mat3(modelViewMatrix) * iDir).xy;
@@ -42,7 +48,8 @@ function bulletMaterial(pass) {
         } else {
           corner.y *= stretch;
         }
-        viewCenter.xy += corner * iRadius * 1.2;
+        float rad = min(iRadius, 1.15);
+        viewCenter.xy += corner * rad * 1.2;
         gl_Position = projectionMatrix * viewCenter;
       }`,
     fragmentShader: /* glsl */ `
@@ -120,13 +127,16 @@ export function createVfx(scene, fx) {
   for (let i = 0; i < MAX_P; i++) pBullets.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), r: 0.22, vis: VFX.playerRadius, dmg: 18, life: 0, home: null, hero: 'wukong', stretch: 1, pattern: 0 });
 
   const sparkGeo = new THREE.SphereGeometry(0.08, 6, 5);
+  const sparkMat = glow({ col: '#FFE7A3', k: 1.6, soft: 1.0 });
+  const sparkMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, MAX_S);
+  sparkMesh.frustumCulled = false;
+  sparkMesh.renderOrder = 38;
+  sparkMesh.count = 0;
+  group.add(sparkMesh);
   const sparks = [];
-  const sparkMat = glow({ col: '#FFE7A3', k: 2.4, soft: 1.0 });
+  const sparkDummy = new THREE.Object3D();
   for (let i = 0; i < MAX_S; i++) {
-    const m = new THREE.Mesh(sparkGeo, sparkMat);
-    m.visible = false; m.renderOrder = 38;
-    group.add(m);
-    sparks.push({ mesh: m, alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0 });
+    sparks.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), life: 0 });
   }
 
   const core = new THREE.Mesh(new THREE.SphereGeometry(HITBOX, 16, 12), glow({ col: '#ffe08a', k: 0.55, soft: 1.0 }));
@@ -145,18 +155,21 @@ export function createVfx(scene, fx) {
   slash.visible = false; slash.renderOrder = 38;
   group.add(slash);
 
-  const bombRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 8, 40), glow({ col: '#ffe9a8', k: 0.8, soft: 1.0 }));
+  const bombRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), glow({ col: '#ffe9a8', k: 0.55, soft: 1.15 }));
   bombRing.visible = false; bombRing.renderOrder = 35;
   group.add(bombRing);
 
-  const staffs = [];
   const staffGeo = new THREE.CylinderGeometry(0.055, 0.055, 6.5, 6);
   const staffMat = glow({ col: '#FFD166', k: 0.8, soft: 1.1 });
+  const staffMesh = new THREE.InstancedMesh(staffGeo, staffMat, VFX.bombStaffs);
+  staffMesh.frustumCulled = false;
+  staffMesh.renderOrder = 35;
+  staffMesh.count = 0;
+  group.add(staffMesh);
+  const staffs = [];
+  const staffDummy = new THREE.Object3D();
   for (let i = 0; i < VFX.bombStaffs; i++) {
-    const m = new THREE.Mesh(staffGeo, staffMat);
-    m.visible = false; m.renderOrder = 35;
-    group.add(m);
-    staffs.push(m);
+    staffs.push({ visible: false, delay: 0, position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: 1.15 });
   }
 
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1, 10, 1, true), glow({ col: '#ffe08a', k: 2.0, soft: 1.0 }));
@@ -222,10 +235,9 @@ export function createVfx(scene, fx) {
       for (let i = 0; i < n; i++) {
         const s = sparks.find(x => !x.alive);
         if (!s) break;
-        s.alive = true; s.mesh.visible = true; s.life = 0.18 + Math.random() * 0.1;
+        s.alive = true; s.life = 0.18 + Math.random() * 0.1;
         s.pos.copy(pos);
         s.vel.set((Math.random() - 0.5) * 12, (Math.random() - 0.2) * 12, (Math.random() - 0.5) * 12);
-        s.mesh.position.copy(pos);
       }
     },
     showCharge(pos, k, hero) {
@@ -249,10 +261,10 @@ export function createVfx(scene, fx) {
         const wave = Math.floor(i / 12);
         const a = (i % 12) / 12 * Math.PI * 2 + wave * 0.35;
         staffs[i].visible = true;
-        staffs[i].userData.delay = wave * 0.16;
+        staffs[i].delay = wave * 0.16;
         staffs[i].position.set(pos.x + Math.cos(a) * (10 + wave * 4), pos.y + 8 + wave * 2, pos.z - 6 + Math.sin(a) * (10 + wave * 4));
         staffs[i].rotation.set(0.85, a, 0.35);
-        staffs[i].scale.setScalar(1.15);
+        staffs[i].scale = 1.15;
       }
       for (const b of eBullets) if (b.alive) { api.spark(b.pos, 2); b.alive = false; }
     },
@@ -289,7 +301,7 @@ export function createVfx(scene, fx) {
         if (b.vel.lengthSq() > 1e-6) b.dir.copy(b.vel).normalize();
         const reach = b.origin ? Math.hypot(playerPos.x - b.origin.x, playerPos.y - b.origin.y) + 8 : 74;
         const far = b.origin && Math.hypot(b.pos.x - b.origin.x, b.pos.y - b.origin.y) > Math.max(36, reach);
-        if (b.life <= 0 || b.pos.y < -30 || b.pos.z > playerPos.z + 18 || Math.abs(b.pos.x) > 72 || far) b.alive = false;
+        if (b.life <= 0 || b.pos.y < -30 || b.pos.z > cam.position.z - 2.2 || Math.abs(b.pos.x) > 72 || far) b.alive = false;
       }
       for (const b of pBullets) {
         if (!b.alive) continue;
@@ -304,37 +316,53 @@ export function createVfx(scene, fx) {
       writeInstances(eInk, eBullets, true);
       writeInstances(eGlow, eBullets, true);
       writeInstances(pGlow, pBullets, false);
+      let sparkN = 0;
       for (const s of sparks) {
         if (!s.alive) continue;
         s.life -= dt; s.pos.addScaledVector(s.vel, dt); s.vel.y -= 6 * dt; s.vel.multiplyScalar(0.92);
-        s.mesh.position.copy(s.pos);
-        s.mesh.scale.setScalar(Math.max(0.05, s.life * 3));
-        if (s.life <= 0) { s.alive = false; s.mesh.visible = false; }
+        if (s.life <= 0) { s.alive = false; continue; }
+        sparkDummy.position.copy(s.pos);
+        sparkDummy.scale.setScalar(Math.max(0.05, s.life * 3));
+        sparkDummy.rotation.set(0, 0, 0);
+        sparkDummy.updateMatrix();
+        sparkMesh.setMatrixAt(sparkN++, sparkDummy.matrix);
       }
+      sparkMesh.count = sparkN;
+      sparkMesh.instanceMatrix.needsUpdate = true;
       if (slashT > 0) { slashT -= dt; slash.scale.setScalar(1 + (0.22 - slashT) * 4); if (slashT <= 0) slash.visible = false; }
       if (bombT > 0) {
         bombT -= dt;
         const u = 1 - bombT / VFX.bombTime;
         bombRing.scale.setScalar(1 + u * 58);
-        bombRing.material.uniforms.uK.value = 0.8 * (bombT / VFX.bombTime);
+        bombRing.material.uniforms.uK.value = 0.55 * (bombT / VFX.bombTime);
         const elapsed = VFX.bombTime - bombT;
+        let staffN = 0;
         for (let i = 0; i < staffs.length; i++) {
-          const live = elapsed >= (staffs[i].userData.delay || 0);
+          const live = elapsed >= (staffs[i].delay || 0);
           staffs[i].visible = live && bombT > 0.15;
-          if (!live) continue;
+          if (!staffs[i].visible) continue;
           staffs[i].position.y -= dt * 18;
           staffs[i].rotation.z += dt * 3;
+          staffDummy.position.copy(staffs[i].position);
+          staffDummy.rotation.copy(staffs[i].rotation);
+          staffDummy.scale.setScalar(staffs[i].scale);
+          staffDummy.updateMatrix();
+          staffMesh.setMatrixAt(staffN++, staffDummy.matrix);
         }
-        if (bombT <= 0) bombRing.visible = false;
+        staffMesh.count = staffN;
+        staffMesh.instanceMatrix.needsUpdate = true;
+        if (bombT <= 0) { bombRing.visible = false; staffMesh.count = 0; }
       }
       if (beamT > 0) { beamT -= dt; if (beamT <= 0) beam.visible = false; }
     },
     reset() {
       api.clearEnemyBullets();
       for (const b of pBullets) b.alive = false;
-      for (const s of sparks) { s.alive = false; s.mesh.visible = false; }
+      for (const s of sparks) s.alive = false;
+      sparkMesh.count = 0;
       chargeAura.visible = slash.visible = bombRing.visible = beam.visible = tele.visible = false;
       for (const s of staffs) s.visible = false;
+      staffMesh.count = 0;
       core.visible = ring.visible = false;
       eInk.count = eGlow.count = pGlow.count = 0;
     },

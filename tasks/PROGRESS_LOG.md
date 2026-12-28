@@ -45,3 +45,10 @@
 - 云端研发把第一关网页版可玩精华段推到 Origin `mao-chao/tmp-31c41830d7e01275` 分支 `cursor/xiyou-web-m1-690d`，提交 `462e9991af7152276ecac8b43a552c4fad472136`。`.exe` 按用户要求跳过。
 - 本次同步：59 个文本源码/配置进入 `code/`；29 个二进制字体/PNG/ICO 未同步，清单见 `code/README.md`。三份修订规范、完整审查报告、研发自测 `qa/reports/m1-qa-report.json` 一并入库。
 - 已知 M1 缺口：程序化 3D 模型偏粗糙；Boss P3 吐息预警带罩住白牛正面，削弱弹幕对比；SwiftShader 下约 4.3 FPS；27 条必查清单待闭环。第一版仍未经过独立质检。
+
+## 2026-12-28 晚（AAA 视觉精修同步）
+
+- 用户要求：尽量用 Grok Build 额度完成高质量精修；各部分做到 80–90 分即可；总 token 控制在约 90%。
+- 云端研发（Grok Build）把 AAA 视觉精修推到 Origin 分支 `cursor/xiyou-web-m1-690d`，提交 `d87b1d08e3441f9d57b739b0d623897e422d90f8`。研发自测：控制台 0 报错，Boss P3 draw calls 74，网页构建约 5.4 MB。
+- 本次增量同步：`code/` 更新 15 个、新增 16 个文本文件（含 `src/actor/foe-batch.js` 与 15 个截图/诊断脚本），并更新 `code/README.md` 的来源提交。二进制资源仍未同步。
+- 研发自测报告存为 `qa/reports/m1-polish-qa-report.json`。下一步：等待独立质检按 80–90 分标准检查。

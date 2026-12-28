@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { COMMON } from '../gfx/glsl.js';
 import { U, pbr, glow } from '../gfx/engine.js';
-import { MeshBuf, displaceRock, ridgeGeometry } from '../actor/mesh.js';
+import { MeshBuf, ridgeGeometry, roofGeometry, cloudClusterGeometry, cliffWallGeometry } from '../actor/mesh.js';
 
 const f = v => ({ value: v });
 
@@ -13,24 +13,29 @@ function skyMat() {
       out vec3 vD;
       void main(){ vD = position; gl_Position = (projectionMatrix * viewMatrix * vec4(position + uCam, 1.)).xyww; }`,
     fragmentShader: COMMON + /* glsl */ `
-      in vec3 vD; out vec4 o; uniform vec3 uSun; uniform float uMood;
+      in vec3 vD; out vec4 fragColor; uniform vec3 uSun; uniform float uMood;
       void main(){
         vec3 d = normalize(vD); float h = d.y;
-        vec3 zen = mix(vec3(.05,.025,.08), vec3(.025,.012,.04), uMood);
-        vec3 mid = mix(vec3(.18,.08,.20), vec3(.10,.03,.10), uMood);
-        vec3 hor = mix(vec3(.72,.28,.10), vec3(.32,.08,.06), uMood);
-        vec3 c = mix(hor, mid, sat(h*1.7+.12));
-        c = mix(c, zen, sat((h-.05)*1.7));
+        vec3 zen = mix(vec3(.038,.012,.062), vec3(.028,.006,.018), uMood);
+        vec3 mid = mix(vec3(.28,.042,.18), vec3(.36,.022,.045), uMood);
+        vec3 hor = mix(vec3(.78,.28,.08), vec3(.38,.04,.028), uMood);
+        vec3 c = mix(hor, mid, sat(h*1.22+.02));
+        c = mix(c, zen, sat((h-.04)*1.62));
         float mu = sat(dot(d, uSun));
-        c += vec3(1.15,.42,.12) * (pow(mu, 10.)*0.28 + pow(mu, 80.)*1.1 + pow(mu, 320.)*3.2);
+        c += vec3(1.12,.46,.12) * (pow(mu, 7.)*0.10 + pow(mu, 36.)*0.78 + pow(mu, 220.)*2.6);
         vec2 uv = d.xz / max(0.16, d.y+.32);
-        float n = fbm(vec3(uv*1.5 + uTime*.01, uTime*.018));
-        float cl = smoothstep(.46, .74, n) * sat(h*2.0);
-        c = mix(c, mix(vec3(.42,.14,.12), vec3(1.05,.42,.14), n), cl*.5);
-        float ridge = fbm(vec3(d.x*3.4, 0.15, d.z*3.4));
-        float sil = smoothstep(.04, -.1, h - ridge*.14 + .01);
-        c = mix(c, vec3(.04,.02,.035), sil * sat(1.-h*3.2));
-        o = vec4(c, 1.);
+        float n = fbm(vec3(uv*1.55 + uTime*.012, uTime*.016));
+        float n2 = fbm(vec3(uv*3.4 - uTime*.008, 1.7));
+        float cl = smoothstep(.34, .70, n * 0.7 + n2 * 0.3) * sat(h*1.6 + 0.08);
+        vec3 cloudLit = mix(vec3(.28,.08,.14), vec3(1.05,.48,.16), n);
+        c = mix(c, cloudLit, cl*.48);
+        float ridge = fbm(vec3(d.x*3.2, 0.16, d.z*3.2));
+        float sil = smoothstep(.16, -.18, h - ridge*.26 + .01);
+        c = mix(c, vec3(.022,.008,.016), sil * sat(1.18-h*2.4));
+        float corridor = 1.0 - smoothstep(0.14, 0.54, abs(d.x) + abs(d.y - 0.04) * 0.28);
+        c *= mix(1.0, 0.42, corridor * sat(0.82 - h));
+        c *= mix(1.0, 0.78, uMood);
+        fragColor = vec4(c, 1.);
       }`,
   });
 }
@@ -42,19 +47,39 @@ function lavaMat() {
       out vec3 vP; out vec2 vUv;
       void main(){ vUv=uv; vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
     fragmentShader: COMMON + /* glsl */ `
-      in vec3 vP; in vec2 vUv; out vec4 o;
+      in vec3 vP; in vec2 vUv; out vec4 fragColor;
       void main(){
-        vec2 p = vP.xz * .04;
-        float n = fbm(vec3(p + vec2(uTime*.035, -uTime*.028), uTime*.06));
-        float n2 = fbm(vec3(p*2.6 - uTime*.045, 1.7));
-        float crust = smoothstep(.40, .64, n);
-        vec3 hot = mix(vec3(1.35,.22,.03), vec3(1.8,.62,.10), n2);
-        vec3 rock = vec3(.045,.02,.022);
-        vec3 c = mix(hot, rock, crust);
-        c += vec3(1.15,.28,.04) * pow(1.-crust, 3.) * 0.85;
+        vec2 flow = vec2(uTime*.038, -uTime*.048);
+        vec2 p = vP.xz * .018 + flow;
+        p += 1.85 * vec2(fbm(vec3(p*0.62, 0.4)), fbm(vec3(p*0.62+3.1, 1.2)));
+        p += 0.72 * vec2(fbm(vec3(p*1.7, 1.8)), fbm(vec3(p*1.7+5.2, 0.6)));
+        float n = fbm(vec3(p, uTime*.048));
+        float n2 = fbm(vec3(p*2.4 - flow*1.8, 1.7));
+        vec2 cell = floor(p * 2.4);
+        vec2 f = fract(p * 2.4);
+        float f1 = 8.0, f2 = 8.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(float(x), float(y));
+          vec2 rnd = vec2(hash2(cell + g), hash2(cell + g + 19.7));
+          float d = length(g + rnd - f);
+          if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+        }
+        float edge = f2 - f1;
+        float crack = 1.0 - smoothstep(0.008, 0.048, edge);
+        float crust = smoothstep(.10, .52, n * 0.58 + n2 * 0.42);
+        vec3 hot = mix(vec3(1.28,.28,.04), vec3(1.55,.62,.14), n2);
+        vec3 rock = vec3(.028,.012,.010);
+        vec3 c = mix(hot * 0.78, rock, crust * 0.88);
+        c += vec3(1.62,.62,.14) * crack * (0.86 + 0.40 * n2);
+        c += vec3(0.48,.14,.03) * pow(1.-crust, 2.2) * 0.18;
+        float flowBand = 0.52 + 0.48 * sin(vP.z * 0.018 + n * 5.6 + uTime * 0.62);
+        c *= 0.62 + 0.38 * flowBand;
+        float corridor = 1.0 - smoothstep(8.0, 42.0, abs(vP.x));
+        c *= mix(0.78, 0.16, corridor);
+        c *= 0.82;
         float dist = length(vP-uCam);
-        c = mix(c, uFogCol*1.25, sat(1.-exp(-.009*dist)));
-        o = vec4(c, 1.);
+        c = mix(c, uFogCol*1.15, sat(1.-exp(-.01*dist)));
+        fragColor = vec4(c, 1.);
       }`,
   });
 }
@@ -75,58 +100,75 @@ function cloudMat(tint, dens) {
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
       }`,
     fragmentShader: COMMON + /* glsl */ `
-      in vec3 vP; in vec3 vN; out vec4 o; uniform vec3 uTint; uniform float uDens; uniform float uOct;
+      in vec3 vP; in vec3 vN; out vec4 fragColor; uniform vec3 uTint; uniform float uDens; uniform float uOct;
       float fbmQ(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ if(float(i)>=uOct) break; s+=a*vnoise(p); p=p*2.11+9.7; a*=.5; } return s; }
       void main(){
         vec3 V = normalize(uCam-vP);
         float nd = sat(dot(normalize(vN), V));
-        vec3 q = vP * 0.035 + vec3(uTime * 0.02, uTime * 0.01, -uTime * 0.018);
+        vec3 q = vP * 0.026 + vec3(uTime * 0.018, uTime * 0.01, -uTime * 0.016);
         float n = fbmQ(q);
-        float d = smoothstep(0.42, 0.72, n) * pow(nd, 1.35);
-        float dl = fbmQ(q + uKeyDir * 0.08);
-        float lightTerm = sat(d - dl + 0.5);
+        float nEdge = fbmQ(q * 1.85 + 4.2);
+        float thickness = mix(0.18, 1.0, pow(nd, 1.35));
+        float shape = thickness * smoothstep(0.16, 0.74, nEdge * 0.62 + n * 0.38);
+        float d = smoothstep(0.22, 0.78, n) * shape * (0.55 + 0.45 * nEdge);
+        d *= smoothstep(0.02, 0.38, nd);
+        float dl = fbmQ(q + uKeyDir * 0.12);
+        float lightTerm = sat(d - dl + 0.54);
         float g = 0.55; float g2 = g * g;
         float cosT = dot(V, uKeyDir);
         float phase = (1.0 - g2) / (4.0 * PI * pow(1.0 + g2 - 2.0 * g * cosT, 1.5));
-        vec3 lit = vec3(1.0, 0.718, 0.012) * lightTerm * (0.6 + phase * 1.4);
-        vec3 shadow = vec3(0.165, 0.082, 0.180);
+        vec3 lit = vec3(1.18, 0.82, 0.36) * lightTerm * (0.58 + phase * 1.65);
+        vec3 shadow = vec3(0.10, 0.038, 0.12);
         vec3 col = mix(shadow, lit, lightTerm);
-        col += vec3(1.0, 0.271, 0.0) * sat(1.0 - nd) * 0.25;
-        col = mix(col, uTint, 0.18);
+        float rim = pow(1.0 - nd, 1.35);
+        col += vec3(1.22, 0.96, 0.58) * rim * (1.22 + phase * 1.35);
+        col += vec3(0.92, 0.34, 0.08) * sat(1.0 - nd) * 0.18;
+        col *= 0.74 + 0.48 * lightTerm;
+        col = mix(col, uTint, 0.06);
+        col *= 0.90 + 0.24 * lightTerm;
         float dist = length(vP - uCam);
-        float nearFade = smoothstep(3.0, 8.0, dist);
-        float a = d * uDens * nearFade * (1.0 - smoothstep(460.0, 820.0, dist));
-        o = vec4(col, sat(a));
+        float nearFade = smoothstep(3.0, 18.0, dist);
+        float center = smoothstep(16.0, 34.0, abs(vP.x)) + smoothstep(9.0, 20.0, abs(vP.y - 14.0));
+        float corridorKeep = mix(0.12, 1.0, sat(center));
+        float a = d * uDens * nearFade * corridorKeep * (1.0 - smoothstep(460.0, 820.0, dist)) * 0.82;
+        fragColor = vec4(col, sat(a));
       }`,
   });
 }
 
 function archMesh() {
   const b = new MeshBuf();
-  b.box(2.4, 18, 2.4, -8, 9, 0);
-  b.box(2.4, 18, 2.4, 8, 9, 0);
-  b.box(20, 2.2, 3.4, 0, 18.2, 0);
-  b.box(16, 1.2, 2.6, 0, 20.0, 0);
-  b.box(12, 0.7, 2.2, 0, 21.2, 0);
-  b.lathe([[0.2, 0], [1.8, 0.2], [2.0, 1.2], [1.3, 1.8], [0.4, 2.0]], -8, 18.2, 0, 0, 0, 0, 12);
-  b.lathe([[0.2, 0], [1.8, 0.2], [2.0, 1.2], [1.3, 1.8], [0.4, 2.0]], 8, 18.2, 0, 0, 0, 0, 12);
-  b.box(4.2, 2.6, 0.35, 0, 18.4, 1.8);
-  b.box(1.2, 3.4, 1.2, -8, 1.7, 0);
-  b.box(1.2, 3.4, 1.2, 8, 1.7, 0);
+  b.cyl(1.20, 1.42, 22, -22.0, 11, 0, 0, 0, 0, 14);
+  b.cyl(1.20, 1.42, 22, 22.0, 11, 0, 0, 0, 0, 14);
+  b.cyl(1.05, 1.22, 20, -8.4, 10, 0, 0, 0, 0, 14);
+  b.cyl(1.05, 1.22, 20, 8.4, 10, 0, 0, 0, 0, 14);
+  b.box(48, 1.6, 3.4, 0, 22.2, 0);
+  b.box(44, 1.0, 2.6, 0, 23.6, 0);
+  b.addGeo(roofGeometry(54, 10.2, 3.1, 1.6), 0, 24.2, 0);
+  b.addGeo(roofGeometry(16, 7.4, 1.8, 1.1), -22.0, 22.6, 0);
+  b.addGeo(roofGeometry(16, 7.4, 1.8, 1.1), 22.0, 22.6, 0);
+  b.box(7.2, 2.6, 0.32, 0, 22.8, 1.95);
+  b.box(2.2, 2.6, 2.2, -22.0, 1.3, 0);
+  b.box(2.2, 2.6, 2.2, 22.0, 1.3, 0);
+  b.box(2.8, 1.8, 0.45, -22.0, 21.2, 1.8);
+  b.box(2.8, 1.8, 0.45, 22.0, 21.2, 1.8);
+  b.box(1.4, 8.5, 1.4, 22.0, 16.5, 0, 0.18, 0, 0.08);
   return b.build();
 }
 
 function shrineMesh() {
   const b = new MeshBuf();
-  b.box(9, 1.1, 9, 0, 0.55, 0);
-  b.box(7.2, 4.6, 7.2, 0, 3.3, 0);
-  b.cyl(0.32, 0.38, 4.4, -2.6, 3.3, 2.6);
-  b.cyl(0.32, 0.38, 4.4, 2.6, 3.3, 2.6);
-  b.cyl(0.32, 0.38, 4.4, -2.6, 3.3, -2.6);
-  b.cyl(0.32, 0.38, 4.4, 2.6, 3.3, -2.6);
-  b.box(9.2, 0.45, 9.2, 0, 5.7, 0);
-  b.cone(6.2, 2.2, 0, 7.1, 0, 0, Math.PI / 4, 0, 4);
-  b.box(7.4, 0.35, 7.4, 0, 6.3, 0);
+  b.box(10, 1.0, 10, 0, 0.5, 0);
+  b.box(7.4, 4.2, 7.4, 0, 3.1, 0);
+  b.cyl(0.28, 0.34, 4.4, -2.7, 3.2, 2.7, 0, 0, 0, 10);
+  b.cyl(0.28, 0.34, 4.4, 2.7, 3.2, 2.7, 0, 0, 0, 10);
+  b.cyl(0.28, 0.34, 4.4, -2.7, 3.2, -2.7, 0, 0, 0, 10);
+  b.cyl(0.28, 0.34, 4.4, 2.7, 3.2, -2.7, 0, 0, 0, 10);
+  b.box(9.6, 0.38, 9.6, 0, 5.55, 0);
+  b.lathe([[0.2, 0], [5.4, 0.15], [4.6, 0.7], [2.4, 1.5], [0.3, 1.9]], 0, 5.7, 0, 0, 0, 0, 8);
+  b.box(8.2, 0.22, 8.2, 0, 6.15, 0);
+  b.box(3.4, 0.18, 4.2, 0, 6.55, 3.4, 0.42, 0, 0);
+  b.box(3.4, 0.18, 4.2, 0, 6.55, -3.4, -0.42, 0, 0);
   b.lathe([[0.35, 0], [1.4, 0.2], [1.5, 1.3], [1.0, 1.7]], 0, 1.2, 0);
   return b.build();
 }
@@ -149,6 +191,20 @@ function steleMesh() {
   return b.build();
 }
 
+function pagodaMesh() {
+  const b = new MeshBuf();
+  b.box(8.4, 1.2, 8.4, 0, 0.6, 0);
+  for (let i = 0; i < 4; i++) {
+    const y = 1.4 + i * 4.2;
+    const s = 1 - i * 0.14;
+    b.box(6.2 * s, 3.2, 6.2 * s, 0, y + 1.6, 0);
+    b.addGeo(roofGeometry(9.2 * s, 9.2 * s, 1.35, 0.72), 0, y + 3.15, 0);
+    b.box(7.6 * s, 0.18, 7.6 * s, 0, y + 3.12, 0);
+  }
+  b.cyl(0.18, 0.28, 2.4, 0, 19.2, 0, 0, 0, 0, 8);
+  return b.build();
+}
+
 export function createWorld(scene) {
   const group = new THREE.Group();
   scene.add(group);
@@ -159,42 +215,50 @@ export function createWorld(scene) {
 
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(1800, 2400, 1, 1), lavaMat());
   lava.rotation.x = -Math.PI / 2;
-  lava.position.set(0, -22, -700);
+  lava.position.set(0, -28, -700);
   group.add(lava);
 
-  const rock = pbr({ alb: '#1C1517', metal: 0.12, rough: 0.8, bump: 0.48, rim: 0.72, paint: 4, emi: '#3a0c04', emiK: 0.18 });
-  const rockFar = pbr({ alb: '#140e12', metal: 0.08, rough: 0.88, bump: 0.34, rim: 0.48, paint: 4 });
-  const stone = pbr({ alb: '#4a3428', metal: 0.16, rough: 0.64, bump: 0.3, rim: 0.52, paint: 5 });
-  const bronze = pbr({ alb: '#8a6230', metal: 0.84, rough: 0.32, bump: 0.16, rim: 0.68, paint: 5, emi: '#3a1808', emiK: 0.22 });
-  const cliff = pbr({ alb: '#24181a', metal: 0.1, rough: 0.82, bump: 0.42, rim: 0.62, paint: 4, emi: '#4a1006', emiK: 0.28 });
+  const rock = pbr({ alb: '#4A3228', metal: 0.04, rough: 0.82, bump: 0.26, rim: 1.05, paint: 4, emi: '#6a1c0a', emiK: 0.16 });
+  const rockFar = pbr({ alb: '#2C1C1E', metal: 0.02, rough: 0.88, bump: 0.16, rim: 0.82, paint: 4, emi: '#3a1008', emiK: 0.08 });
+  const stone = pbr({ alb: '#5A4034', metal: 0.08, rough: 0.70, bump: 0.24, rim: 0.82, paint: 4, emi: '#4a1808', emiK: 0.08 });
+  const bronze = pbr({ alb: '#8A6230', metal: 0.86, rough: 0.30, bump: 0.12, rim: 0.82, paint: 5, emi: '#3a1808', emiK: 0.12 });
+  const cliff = pbr({ alb: '#4A3028', metal: 0.04, rough: 0.82, bump: 0.30, rim: 1.05, paint: 4, emi: '#6a220c', emiK: 0.18 });
 
   const peaks = [];
+  const nearBuf = new MeshBuf();
+  const farBuf = new MeshBuf();
   const addRidge = (x, y, z, w, h, d, seed, far = false) => {
-    const m = new THREE.Mesh(ridgeGeometry(w, h, d, seed, far ? 18 : 26), far ? rockFar : rock);
-    m.position.set(x, y, z);
-    group.add(m);
-    peaks.push(m);
-    return m;
+    const geo = ridgeGeometry(w, h, d, seed, far ? 36 : 56);
+    (far ? farBuf : nearBuf).addGeo(geo, x, y, z);
+    peaks.push({ x, y, z });
+    return geo;
   };
 
   for (let i = 0; i < 22; i++) {
     const z = 60 - i * 70;
     const side = i % 2 ? 1 : -1;
-    addRidge(side * (92 + (i % 4) * 8), -24, z, 70 + (i % 3) * 12, 78 + (i % 5) * 16, 90, i * 1.7);
-    addRidge(-side * (140 + (i % 3) * 18), -28, z - 24, 96, 110 + (i % 4) * 18, 120, i * 2.1 + 3, true);
-    addRidge(side * (190 + (i % 3) * 16), -32, z + 16, 120, 140 + (i % 3) * 24, 140, i * 1.3 + 8, true);
+    addRidge(side * (102 + (i % 4) * 10), -28, z, 108 + (i % 3) * 16, 78 + (i % 5) * 14, 132, i * 1.7);
+    addRidge(-side * (148 + (i % 3) * 18), -30, z - 24, 136, 96 + (i % 4) * 14, 156, i * 2.1 + 3, true);
+    addRidge(side * (198 + (i % 3) * 16), -34, z + 16, 158, 118 + (i % 3) * 18, 176, i * 1.3 + 8, true);
   }
-  addRidge(10, -26, -1320, 180, 230, 200, 4.2);
-  addRidge(-90, -30, -1420, 150, 180, 170, 7.1, true);
-  addRidge(130, -32, -1480, 160, 200, 180, 9.4, true);
+  addRidge(22, -24, -1280, 260, 188, 270, 4.2);
+  addRidge(28, -20, -1280, 92, 78, 96, 4.8);
+  addRidge(-96, -32, -1420, 180, 142, 200, 7.1, true);
+  addRidge(138, -34, -1480, 190, 156, 210, 9.4, true);
+  group.add(new THREE.Mesh(nearBuf.build(), rock));
+  group.add(new THREE.Mesh(farBuf.build(), rockFar));
 
+  const wallGeo = cliffWallGeometry(18, 84, 38, 2.4);
+  const walls = new THREE.InstancedMesh(wallGeo, cliff, 24);
+  const wallDummy = new THREE.Object3D();
   for (let i = 0; i < 12; i++) {
     const z = -480 - i * 40;
-    const wallL = new THREE.Mesh(displaceRock(new THREE.BoxGeometry(16, 78, 34, 5, 10, 6), 2.6, 0.07), cliff);
-    wallL.position.set(-54, 10, z);
-    const wallR = wallL.clone(); wallR.position.x = 54;
-    group.add(wallL, wallR);
+    wallDummy.position.set(-96, 8, z); wallDummy.rotation.set(0, 0, 0); wallDummy.scale.set(1, 1, 1); wallDummy.updateMatrix();
+    walls.setMatrixAt(i * 2, wallDummy.matrix);
+    wallDummy.position.x = 96; wallDummy.updateMatrix();
+    walls.setMatrixAt(i * 2 + 1, wallDummy.matrix);
   }
+  group.add(walls);
 
   const arch = new THREE.Mesh(archMesh(), stone);
   arch.position.set(0, -2, -140);
@@ -215,17 +279,18 @@ export function createWorld(scene) {
 
   const beam = pbr({ alb: '#3a2418', metal: 0.22, rough: 0.68, bump: 0.22, paint: 2 });
   const chainM = pbr({ alb: '#6a5a48', metal: 0.7, rough: 0.4, bump: 0.08, rim: 0.4 });
+  const planks = new THREE.InstancedMesh(new THREE.BoxGeometry(11, 0.32, 2.0), beam, 10);
+  const plankDummy = new THREE.Object3D();
   for (let i = 0; i < 10; i++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(11, 0.32, 2.0), beam);
-    plank.position.set(Math.sin(i * 0.7) * 1.6, 11 + Math.sin(i * 0.55) * 0.7, -560 - i * 7);
-    group.add(plank);
+    plankDummy.position.set(Math.sin(i * 0.7) * 1.6, 11 + Math.sin(i * 0.55) * 0.7, -560 - i * 7);
+    plankDummy.rotation.set(0, 0, 0); plankDummy.scale.set(1, 1, 1); plankDummy.updateMatrix();
+    planks.setMatrixAt(i, plankDummy.matrix);
   }
-  for (const x of [-5.2, 5.2]) {
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 72, 6), chainM);
-    chain.rotation.x = Math.PI / 2;
-    chain.position.set(x, 13.2, -592);
-    group.add(chain);
-  }
+  group.add(planks);
+  const chains = new MeshBuf();
+  chains.cyl(0.08, 0.08, 72, -5.2, 13.2, -592, Math.PI / 2, 0, 0, 6);
+  chains.cyl(0.08, 0.08, 72, 5.2, 13.2, -592, Math.PI / 2, 0, 0, 6);
+  group.add(new THREE.Mesh(chains.build(), chainM));
 
   const ding = new THREE.Mesh(dingMesh(), bronze);
   ding.position.set(0, 2, -1220);
@@ -237,23 +302,31 @@ export function createWorld(scene) {
   vortex.rotation.x = Math.PI / 2.4;
   group.add(vortex);
 
-  const stele = new THREE.Mesh(steleMesh(), stone);
-  stele.position.set(-18, 4, -180);
-  group.add(stele);
-  const stele2 = stele.clone();
-  stele2.position.set(20, 5, -230);
-  group.add(stele2);
+  const pagoda = new THREE.Mesh(pagodaMesh(), stone);
+  pagoda.position.set(-36, -2, -420);
+  pagoda.rotation.y = 0.4;
+  group.add(pagoda);
+  const pagoda2 = pagoda.clone();
+  pagoda2.position.set(42, -4, -880);
+  pagoda2.rotation.y = -0.55;
+  pagoda2.scale.setScalar(0.82);
+  group.add(pagoda2);
+
+  const steles = new THREE.InstancedMesh(steleMesh(), stone, 2);
+  const steleDummy = new THREE.Object3D();
+  steleDummy.position.set(-18, 4, -180); steleDummy.updateMatrix(); steles.setMatrixAt(0, steleDummy.matrix);
+  steleDummy.position.set(20, 5, -230); steleDummy.updateMatrix(); steles.setMatrixAt(1, steleDummy.matrix);
+  group.add(steles);
 
   const fallMat = lavaMat();
-  for (const [x, z] of [[-48, -520], [50, -700], [-46, -840]]) {
-    const fall = new THREE.Mesh(new THREE.PlaneGeometry(9, 40, 1, 10), fallMat);
-    fall.position.set(x, 6, z);
-    fall.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
-    group.add(fall);
+  const fallBuf = new MeshBuf();
+  for (const [x, z] of [[-52, -520], [54, -700], [-50, -840]]) {
+    fallBuf.addGeo(new THREE.PlaneGeometry(9, 40, 1, 8), x, 6, z, 0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
   }
+  group.add(new THREE.Mesh(fallBuf.build(), fallMat));
 
-  const puffGeo = new THREE.SphereGeometry(1, 12, 10);
-  const puffMat = cloudMat('#8a4030', 0.52);
+  const puffGeo = cloudClusterGeometry(3.7);
+  const puffMat = cloudMat('#e08a48', 1.22);
   const puffN = 72;
   const puffs = new THREE.InstancedMesh(puffGeo, puffMat, puffN);
   puffs.frustumCulled = false;
@@ -261,23 +334,24 @@ export function createWorld(scene) {
   const dummy = new THREE.Object3D();
   const puffState = [];
   for (let i = 0; i < puffN; i++) {
-    const s = { x: (Math.random() - 0.5) * 150, y: 2 + Math.random() * 34, z: 30 - Math.random() * 1400, r: 8 + Math.random() * 16, p: Math.random() * 6.28 };
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const s = { x: side * (22 + Math.random() * 52), y: Math.random() < 0.55 ? -8 + Math.random() * 12 : 18 + Math.random() * 18, z: 30 - Math.random() * 1400, r: 14 + Math.random() * 20, p: Math.random() * 6.28 };
     puffState.push(s);
     dummy.position.set(s.x, s.y, s.z);
-    dummy.scale.set(s.r, s.r * 0.62, s.r);
+    dummy.scale.set(s.r * 0.96, s.r * 0.62, s.r * 0.96);
     dummy.updateMatrix();
     puffs.setMatrixAt(i, dummy.matrix);
   }
   group.add(puffs);
 
-  const seaMat = cloudMat('#4a2838', 0.62);
+  const seaMat = cloudMat('#9a5460', 1.12);
   const seaN = 24;
   const sea = new THREE.InstancedMesh(puffGeo, seaMat, seaN);
   sea.frustumCulled = false;
-  sea.renderOrder = 10;
+  sea.renderOrder = 8;
   for (let i = 0; i < seaN; i++) {
-    dummy.position.set((Math.random() - 0.5) * 420, -8 + Math.random() * 7, -Math.random() * 1600);
-    dummy.scale.set(20 + Math.random() * 24, 6 + Math.random() * 5, 20 + Math.random() * 24);
+    dummy.position.set((Math.random() - 0.5) * 480, -12 + Math.random() * 8, -Math.random() * 1600);
+    dummy.scale.set(28 + Math.random() * 32, 12 + Math.random() * 10, 28 + Math.random() * 32);
     dummy.updateMatrix();
     sea.setMatrixAt(i, dummy.matrix);
   }
@@ -312,21 +386,21 @@ export function createWorld(scene) {
         gl_PointSize = (16. + aSeed*20.) / max(1., -mv.z) * 18.;
       }`,
     fragmentShader: COMMON + /* glsl */ `
-      in float vA; out vec4 o;
+      in float vA; out vec4 fragColor;
       void main(){
         vec2 q = gl_PointCoord*2.-1.; float d = dot(q,q); if(d>1.) discard;
-        float a = min(0.35, (1.-d)*vA);
-        o = vec4(vec3(1.7,.58,.12)*a*2.3, a);
+        float a = min(0.32, (1.-d)*vA);
+        fragColor = vec4(vec3(1.55,.52,.12)*a*2.1, a);
       }`,
   }));
   embers.frustumCulled = false;
-  embers.renderOrder = 5;
+  embers.renderOrder = 14;
   group.add(embers);
 
   const smokeN = 8;
   const smoke = new THREE.InstancedMesh(puffGeo, cloudMat('#3a2428', 0.26), smokeN);
   smoke.frustumCulled = false;
-  smoke.renderOrder = 5;
+  smoke.renderOrder = 12;
   const smokeState = [];
   for (let i = 0; i < smokeN; i++) smokeState.push({ x: (Math.random() - 0.5) * 70, y: Math.random() * 28, z: -Math.random() * 60, r: 3 + Math.random() * 5, p: Math.random() * 6 });
   group.add(smoke);
@@ -334,7 +408,11 @@ export function createWorld(scene) {
   let mood = 0;
   return {
     group, sky, lava, peaks, vortex,
-    setMood(k) { mood = k; sky.material.uniforms.uMood.value = k; },
+    setMood(k) {
+      mood = k;
+      sky.material.uniforms.uMood.value = k;
+      lava.position.y = -28 + k * 8;
+    },
     setQuality(q) {
       const low = q === 'low';
       puffs.count = low ? 40 : 72;
@@ -350,7 +428,7 @@ export function createWorld(scene) {
       for (let i = 0; i < puffN; i++) {
         const s = puffState[i];
         dummy.position.set(s.x + Math.sin(t * 0.15 + s.p) * 3, s.y + Math.sin(t * 0.22 + s.p) * 1.4, s.z);
-        dummy.scale.set(s.r, s.r * 0.62, s.r);
+        dummy.scale.set(s.r * 0.92, s.r * 0.78, s.r * 0.92);
         dummy.rotation.set(0, t * 0.02 + s.p, 0);
         dummy.updateMatrix();
         puffs.setMatrixAt(i, dummy.matrix);

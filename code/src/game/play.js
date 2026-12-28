@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, dampV, dirOf, face, HITBOX, GRAZE } from './kit.js';
 import { HEROES, createHero, updateHero, setHeroHit } from '../actor/heroes.js';
-import { FOE_BUILD, buildBoss, setFoeHit, setFoeDissolve } from '../actor/foes.js';
+import { buildBoss, setFoeHit } from '../actor/foes.js';
+import { createFoeBatch, FOE_STATS } from '../actor/foe-batch.js';
 import { pbr, glow } from '../gfx/engine.js';
 import { STAGE1, BOSS_HP, HERO_COMBAT, SCORE, comboMultiplier, timeBonus } from './stage1-balance.config.js';
 import { WAVES, pathPoint, pathLength } from './waves.js';
@@ -23,6 +24,7 @@ export function createPlay(W) {
 
   let heroMesh = null;
   const foes = [];
+  const foeBatch = createFoeBatch(W.scene);
   const pickups = [];
   const coins = [];
   const familiars = [];
@@ -64,6 +66,7 @@ export function createPlay(W) {
     P.hero = id;
     if (heroMesh) { W.scene.remove(heroMesh); disposeTree(heroMesh, keepShared); }
     heroMesh = createHero(id);
+    heroMesh.scale.setScalar(1.52);
     W.scene.add(heroMesh);
     rebuildFamiliars();
   }
@@ -79,7 +82,10 @@ export function createPlay(W) {
       const m = new THREE.Mesh(new THREE.SphereGeometry(P.hero === 'bajie' ? 0.28 : 0.18, 12, 10), glow({ col, k: 2.2 }));
       mesh.add(m);
       if (P.hero === 'wukong') {
-        const body = createHero('wukong'); body.scale.setScalar(0.38); mesh.add(body);
+        const gold = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.16, 4, 8), glow({ col: '#ffd27a', k: 1.15 }));
+        const cape = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 6), glow({ col: '#c4281c', k: 0.7 }));
+        cape.position.set(0, -0.02, 0.06); cape.rotation.x = Math.PI;
+        mesh.add(gold, cape);
       }
       W.scene.add(mesh);
       familiars.push({ mesh, cd: 0.2 * i, i });
@@ -87,19 +93,23 @@ export function createPlay(W) {
   }
 
   function spawnFoe(kind, x, y, z, unit = null) {
-    const mesh = FOE_BUILD[kind]();
+    const mesh = new THREE.Group();
     mesh.position.set(x, y, z);
-    W.scene.add(mesh);
-    const u = mesh.userData;
+    if (kind === 'crow') {
+      mesh.userData.wingL = { rotation: { z: 0.4 } };
+      mesh.userData.wingR = { rotation: { z: -0.4 } };
+    }
+    const u = FOE_STATS[kind];
     const origin = unit ? unit.origin : null;
     foes.push({
       mesh, kind, pos: mesh.position, hp: u.hp, max: u.hp, r: u.r, score: u.score,
-      alive: true, dying: 0, t: Math.random() * 6, fire: (unit?.delay || 0) + 0.4, tell: 0, hit: 0,
+      alive: true, dying: 0, dissolve: 0, slot: -1, t: Math.random() * 6, fire: (unit?.delay || 0) + 0.4, tell: 0, hit: 0,
       unit, origin, uPath: unit?.u0 || 0, pathLen: unit?.path ? pathLength(unit.path) : 8,
       shot: unit?.shot, meleeKill: false, pearl: !!unit?.pearl, bombDrop: !!unit?.bombDrop,
       tag: unit?.tag, spin: unit?.spin || 1, wave: unit?.wave, shotsLeft: unit?.kind === 'crow' && unit?.interval >= 8 ? 1 : 99,
       holdT: 0, laserGap: 0,
     });
+    foeBatch.alloc(foes[foes.length - 1]);
   }
 
   function spawnPickup(pos, type) {
@@ -137,7 +147,11 @@ export function createPlay(W) {
     }
     phaseLock = ph === 2 ? BOSS_HP.transformP2Sec : BOSS_HP.transformP3Sec;
     W.vfx.clearEnemyBullets();
-    W.world.setMood(ph === 1 ? 0.15 : ph === 2 ? 0.55 : 0.85);
+    W.world.setMood(ph === 1 ? 0.18 : ph === 2 ? 0.82 : 1.0);
+    if (ph === 3 && u.white?.userData?.pbr?.uCrackK) {
+      u.white.userData.pbr.uCrackK.value = 0;
+      u.crackT = 0;
+    }
     W.ui.phase(ph === 2 ? '烈焰魔尊 · 现' : '太古白牛 · 真身降临', ph === 2 ? 1.6 : 2.0);
     W.audio.emit(ph === 2 ? 'SFX_BOSS_TRANSFORM_P2' : 'SFX_BOSS_TRANSFORM_P3');
     W.rig.shake = 1;
@@ -311,7 +325,7 @@ export function createPlay(W) {
       if (d.length() < reach + f.r && (melee.arcDeg >= 360 || d.normalize().dot(dir) > arc)) {
         const md = melee.damage;
         f.hp -= md;
-        f.hit = 1; setFoeHit(f.mesh, 1);
+        f.hit = 1;
         W.vfx.spark(f.pos, 10);
         W.hitstop = HITSTOP_MS.melee / 1000;
         W.hitFoe = f;
@@ -429,12 +443,12 @@ export function createPlay(W) {
   }
 
   function foeAI(f, dt) {
-    f.t += dt; f.hit = Math.max(0, f.hit - dt * 20); setFoeHit(f.mesh, f.hit);
+    f.t += dt; f.hit = Math.max(0, f.hit - dt * 20);
     if (f.dying > 0) {
       f.dying -= dt;
       const dur = f.kind === 'crow' ? 0.35 : f.kind === 'ox' ? 0.55 : f.kind === 'lantern' ? 0.5 : 0.9;
-      setFoeDissolve(f.mesh, (1 - Math.max(0, f.dying) / dur) * 1.15);
-      if (f.dying <= 0) { W.scene.remove(f.mesh); disposeTree(f.mesh, keepShared); }
+      f.dissolve = (1 - Math.max(0, f.dying) / dur) * 1.15;
+      if (f.dying <= 0) { foeBatch.release(f); }
       return;
     }
     if (!f.alive) return;
@@ -452,7 +466,7 @@ export function createPlay(W) {
         f.pos.z += Math.sin(f.t * 0.7) * r * 0.35;
       }
       if (f.kind === 'ox' && f.holdT > (f.unit.hover || 5.5)) f.pos.x += Math.sign(f.pos.x - f.origin.x || 1) * 16 * dt;
-      if (!hold && f.uPath >= 1) { f.alive = false; W.scene.remove(f.mesh); disposeTree(f.mesh, keepShared); return; }
+      if (!hold && f.uPath >= 1) { f.alive = false; foeBatch.release(f); return; }
     }
     if (f.kind === 'crow') {
       if (!onPath) {
@@ -518,7 +532,7 @@ export function createPlay(W) {
       }
     }
     f.mesh.position.copy(f.pos);
-    if (f.pos.z > P.pos.z + 30) { f.alive = false; W.scene.remove(f.mesh); disposeTree(f.mesh, keepShared); }
+    if (f.pos.z > P.pos.z + 30) { f.alive = false; foeBatch.release(f); }
   }
 
   const api = {
@@ -532,7 +546,7 @@ export function createPlay(W) {
       stageT = 0; spawnI = 0; bossOn = false; victory = false; slow = 1; phaseLock = 0; bombClearT = 0; bombSlowT = 0;
       W.hitstop = 0; W.hitFoe = null; W.audio.reset?.();
       fired.clear();
-      for (const f of foes) { W.scene.remove(f.mesh); disposeTree(f.mesh, keepShared); } foes.length = 0;
+      foeBatch.clear(); foes.length = 0;
       for (const p of pickups) W.scene.remove(p.mesh); pickups.length = 0;
       for (const c of coins) W.scene.remove(c.mesh); coins.length = 0;
       if (boss) { W.scene.remove(boss); disposeTree(boss, keepShared); boss = null; }
@@ -786,10 +800,15 @@ export function createPlay(W) {
 
       if (bossOn && boss) {
         phaseLock = Math.max(0, phaseLock - (frozen ? 0 : dt));
-        if (!fight?.charging) boss.position.z = damp(boss.position.z, P.pos.z - (boss.userData.phase === 3 ? 42 : 36), 1.2, frozen ? 0 : (bombSlow ? rawDt * 0.25 : dt));
-        if (!fight?.charging) boss.position.y = 6 + Math.sin(stageT * 0.7) * 1.2;
-        boss.lookAt(P.pos.x, boss.position.y, P.pos.z);
+        if (!fight?.charging) boss.position.z = damp(boss.position.z, P.pos.z - (boss.userData.phase === 3 ? 64 : 26), 1.2, frozen ? 0 : (bombSlow ? rawDt * 0.25 : dt));
+        if (!fight?.charging) boss.position.y = (boss.userData.phase === 3 ? 1.4 : 3.4) + Math.sin(stageT * 0.7) * 0.7;
+        boss.rotation.y = Math.atan2(P.pos.x - boss.position.x, P.pos.z - boss.position.z);
         setFoeHit(boss, Math.max(0, (boss.userData.hit || 0) - dt));
+        if (boss.userData.phase === 3 && boss.userData.white?.userData?.pbr?.uCrackK) {
+          boss.userData.crackT = Math.min(2.2, (boss.userData.crackT || 0) + (frozen ? 0 : dt));
+          const k = boss.userData.crackT / 2.2;
+          boss.userData.white.userData.pbr.uCrackK.value = k * k * (3 - 2 * k);
+        }
         if (boss.userData.phase === 2) boss.userData.banners.forEach((b, i) => { b.flag.rotation.y = Math.sin(stageT * 2 + i) * 0.2; });
         bossFire(frozen ? 0 : (bombSlow ? rawDt * 0.25 : dt));
       }
@@ -811,6 +830,7 @@ export function createPlay(W) {
         setHeroHit(heroMesh, P.hit);
         heroMesh.visible = P.inv <= 0 || ((stageT * 20) | 0) % 2 === 0;
       }
+      foeBatch.sync();
     },
   };
 

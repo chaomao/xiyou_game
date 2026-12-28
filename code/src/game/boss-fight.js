@@ -16,12 +16,26 @@ export function createBossFight(api) {
   const root = new THREE.Group();
   root.name = 'bossHazards';
   api.scene.add(root);
-  const warnMat = new THREE.MeshBasicMaterial({ color: '#FF2A2A', transparent: true, opacity: 0.5, depthWrite: false });
-  const liveMat = new THREE.MeshBasicMaterial({ color: '#FF003C', transparent: true, opacity: 0.62, depthWrite: false });
-  const goldMat = new THREE.MeshBasicMaterial({ color: '#D9A13B', transparent: true, opacity: 0.45, depthWrite: false });
+  const warnMat = new THREE.MeshBasicMaterial({ color: '#FF6A3A', transparent: true, opacity: 0.22, depthWrite: false });
+  const liveMat = new THREE.MeshBasicMaterial({ color: '#FF8A3A', transparent: true, opacity: 0.28, depthWrite: false });
+  const goldMat = new THREE.MeshBasicMaterial({ color: '#FFD27A', transparent: true, opacity: 0.28, depthWrite: false });
+  const breathMat = new THREE.MeshBasicMaterial({ color: '#FFB060', transparent: true, opacity: 0.018, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const railMat = new THREE.MeshBasicMaterial({ color: '#FFD27A', transparent: true, opacity: 0.38, depthWrite: false });
   const pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const ringGeo = new THREE.RingGeometry(0.82, 1, 28);
+  const railGeo = new THREE.CylinderGeometry(1, 1, 1, 6);
+  const breathMesh = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 16, 1, true), breathMat);
+  breathMesh.visible = false;
+  breathMesh.renderOrder = 50;
+  breathMesh.frustumCulled = false;
+  root.add(breathMesh);
+  const railL = new THREE.Mesh(railGeo, railMat);
+  const railR = new THREE.Mesh(railGeo, railMat.clone());
+  railL.visible = railR.visible = false;
+  railL.renderOrder = railR.renderOrder = 50;
+  railL.frustumCulled = railR.frustumCulled = false;
+  root.add(railL, railR);
   const pool = [];
   function take(geo) {
     let m = pool.find(x => !x.visible && x.geometry === geo);
@@ -43,7 +57,7 @@ export function createBossFight(api) {
   const spd = v => v * (S.soft ? BOSS_BULL_KING.softLimit.speedMul : 1);
   const iv = v => v * (S.soft ? BOSS_BULL_KING.softLimit.intervalMul : 1);
 
-  function hideFx() { for (const m of pool) m.visible = false; }
+  function hideFx() { for (const m of pool) m.visible = false; breathMesh.visible = false; railL.visible = railR.visible = false; }
 
   function showBox(mat, x, y, z, sx, sy, sz, opacity) {
     const m = take(boxGeo);
@@ -169,13 +183,25 @@ export function createBossFight(api) {
       const c = S.charge;
       showBox(c.live ? liveMat : warnMat, c.x, c.y, api.P.pos.z - 1.2, 8, 10, 0.7, c.live ? 0.28 : blink(c.warn - c.t));
     }
-    if (S.pattern === 'P3-A' && S.loopT < 0.9 && !S.breath) {
-      showBox(warnMat, 0, api.P.pos.y, api.P.pos.z - 1.2, 14, 28, 0.7, blink(0.9 - S.loopT));
-    }
-    if (S.breath) {
-      const b = S.breath;
-      showBox(b.live ? liveMat : warnMat, b.x, api.P.pos.y, api.P.pos.z - 1.2, 14, 28, 0.7, b.live ? 0.32 : 0.4);
-    }
+    const breathBand = (x, live) => {
+      const z0 = api.boss ? api.boss.position.z + 18 : api.P.pos.z - 28;
+      const z1 = api.P.pos.z - 3;
+      const zc = (z0 + z1) * 0.5;
+      const depth = Math.max(6, z1 - z0);
+      const y = api.P.pos.y - 1.2;
+      railL.visible = railR.visible = true;
+      railL.position.set(x - 7.1, y, zc);
+      railR.position.set(x + 7.1, y, zc);
+      railL.rotation.set(Math.PI / 2, 0, 0);
+      railR.rotation.set(Math.PI / 2, 0, 0);
+      railMat.opacity = live ? 0.46 : 0.32;
+      railR.material.opacity = railMat.opacity;
+      railL.scale.set(0.042, depth, 0.042);
+      railR.scale.set(0.042, depth, 0.042);
+      breathMesh.visible = false;
+    };
+    if (S.pattern === 'P3-A' && S.loopT < 0.9 && !S.breath) breathBand(0, false);
+    if (S.breath) breathBand(S.breath.x, !!S.breath.live);
     for (const h of S.hazards) {
       if (h.kind === 'pillar') {
         const m = take(pillarGeo);

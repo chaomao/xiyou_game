@@ -33,6 +33,10 @@ export function pbr(opts = {}) {
     uMetal: f(opts.metal ?? 0.08),
     uRough: f(opts.rough ?? 0.62),
     uRim: f(opts.rim ?? 0.55),
+    uRimPower: f(opts.rimPower ?? 2.8),
+    uInk: f(opts.ink ?? 0.72),
+    uGold: f(opts.gold ?? 0.55),
+    uGoldCol: f(new THREE.Color(opts.goldCol ?? '#FFB703')),
     uSheen: f(opts.sheen ?? 0),
     uWrap: f(opts.wrap ?? 0.12),
     uBump: f(opts.bump ?? 0.18),
@@ -41,9 +45,11 @@ export function pbr(opts = {}) {
     uDissolve: f(0),
     uAlpha: f(opts.alpha ?? 1),
     uPaint: f(opts.paint ?? 0),
+    uCrackK: f(opts.crackK ?? 1),
   };
   const defines = {};
   if (opts.vertexColors) defines.USE_COLOR = 1;
+  if (opts.foeFx) defines.USE_FOE_FX = 1;
   const mat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms,
@@ -64,6 +70,35 @@ export function pbr(opts = {}) {
   });
   mat.userData.pbr = uniforms;
   REG.push(mat);
+  return mat;
+}
+
+export function applyInkRim(mat, opts = {}) {
+  const ink = opts.ink ?? 0.70;
+  const gold = opts.gold ?? 0.55;
+  const rimPower = opts.rimPower ?? 3.0;
+  const goldCol = new THREE.Color(opts.goldCol ?? '#FFB703');
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uInk = { value: ink };
+    shader.uniforms.uGold = { value: gold };
+    shader.uniforms.uRimPower = { value: rimPower };
+    shader.uniforms.uGoldCol = { value: goldCol };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uInk, uGold, uRimPower;
+        uniform vec3 uGoldCol;`)
+      .replace('#include <opaque_fragment>', `
+        {
+          vec3 Vink = normalize(vViewPosition);
+          float fres = pow(1.0 - clamp(dot(normalize(normal), Vink), 0.0, 1.0), max(uRimPower, 1.2));
+          float inkMask = smoothstep(0.62, 0.96, fres);
+          float goldMask = smoothstep(0.42, 0.88, fres);
+          outgoingLight = mix(outgoingLight, vec3(0.071, 0.043, 0.094), inkMask * uInk * 0.62);
+          outgoingLight += uGoldCol * goldMask * uGold * 0.55;
+        }
+        #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'inkRim-' + ink + '-' + gold + '-' + rimPower;
   return mat;
 }
 
@@ -97,7 +132,7 @@ export function glow(opts = {}) {
         gl_Position = projectionMatrix * viewMatrix * vec4(vP,1.);
       }`,
     fragmentShader: COMMON + /* glsl */ `
-      in vec3 vP; in vec3 vN; in vec2 vUv; out vec4 o;
+      in vec3 vP; in vec3 vN; in vec2 vUv; out vec4 fragColor;
       uniform vec3 uCol; uniform float uK, uSoft;
       void main(){
         vec3 V = normalize(uCam - vP);
@@ -105,7 +140,7 @@ export function glow(opts = {}) {
         float core = pow(nd, uSoft);
         vec3 c = uCol * uK * (0.25 + 0.75*core);
         float a = sat(core * 0.95 + 0.08);
-        o = vec4(c, a);
+        fragColor = vec4(c, a);
       }`,
   });
   REG.push(mat);
@@ -153,44 +188,49 @@ export class Engine {
     this.scale = 1;
     this.quality = 'high';
     this.grade = {
-      uExp: f(1.08), uSat: f(1.12), uCon: f(1.14), uVig: f(0.48),
+      uExp: f(1.08), uSat: f(1.14), uCon: f(1.16), uVig: f(0.38),
       uBloomK: f(0.52), uBloomT: f(0.85), uRadial: f(0), uFade: f(0),
       uHitFlash: f(new THREE.Vector4(1, 0.7, 0.3, 0)),
     };
-    this.shSize = 2048;
+    this.shSize = 1536;
     this.shRT = new THREE.WebGLRenderTarget(this.shSize, this.shSize, {
       type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
       depthBuffer: true,
     });
     U.uShadow.value = this.shRT.texture;
-    this.shCam = new THREE.OrthographicCamera(-70, 70, 70, -70, 1, 280);
+    U.uShTexel.value.set(1 / this.shSize, 1 / this.shSize);
+    this.shCam = new THREE.OrthographicCamera(-120, 120, 120, -120, 1, 420);
     this.shaders();
     this.lights = [];
+    const gl = r.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    if (/swiftshader|llvmpipe|softpipe|software/i.test(renderer)) this.setQuality('low');
   }
 
   shaders() {
     const T = () => f(null);
     this.mBright = fs(/* glsl */ `
-      uniform sampler2D tC; uniform float uBloomT; layout(location=0) out vec4 o;
+      uniform sampler2D tC; uniform float uBloomT; layout(location=0) out vec4 fragColor;
       void main(){
         vec3 c = texture(tC, vUv).rgb;
         float l = lum(c);
         float k = max(l - uBloomT, 0.) / max(l, 1e-4);
-        o = vec4(c * k * k, 1.);
+        fragColor = vec4(c * k * k, 1.);
       }`, { tC: T(), uBloomT: this.grade.uBloomT });
     this.mBlur = fs(/* glsl */ `
-      uniform sampler2D tC; uniform vec2 uDir; layout(location=0) out vec4 o;
+      uniform sampler2D tC; uniform vec2 uDir; layout(location=0) out vec4 fragColor;
       void main(){
         vec3 s = texture(tC, vUv).rgb * .227;
         s += texture(tC, vUv + uDir*1.385).rgb * .316;
         s += texture(tC, vUv - uDir*1.385).rgb * .316;
         s += texture(tC, vUv + uDir*3.231).rgb * .070;
         s += texture(tC, vUv - uDir*3.231).rgb * .070;
-        o = vec4(s,1.);
+        fragColor = vec4(s,1.);
       }`, { tC: T(), uDir: f(new THREE.Vector2()) });
     this.mOut = fs(/* glsl */ `
       uniform sampler2D tC, tB; uniform float uExp,uSat,uCon,uVig,uBloomK,uRadial,uFade;
-      uniform vec4 uHitFlash; layout(location=0) out vec4 o;
+      uniform vec4 uHitFlash; layout(location=0) out vec4 fragColor;
       vec3 aces(vec3 x){
         const float a=2.51,b=.03,c=2.43,d=.59,e=.14;
         return sat((x*(a*x+b))/(x*(c*x+d)+e));
@@ -221,7 +261,7 @@ export class Engine {
         c = mix(vec3(l), c, uSat);
         c = (c-.5)*uCon + .5;
         c *= 1.-uFade;
-        o = vec4(sat(c), 1.);
+        fragColor = vec4(sat(c), 1.);
       }`, { tC: T(), tB: T(), ...this.grade });
   }
 
@@ -234,7 +274,7 @@ export class Engine {
     const W = this.W = Math.max(2, Math.round(w * pr * this.scale));
     const H = this.H = Math.max(2, Math.round(h * pr * this.scale));
     for (const t of this.rts || []) t.dispose();
-    this.hdr = RT(W, H, { depthBuffer: true, samples: this.quality === 'low' ? 0 : 4 });
+    this.hdr = RT(W, H, { depthBuffer: true, samples: this.quality === 'low' ? 0 : 2 });
     this.bl = [];
     let a = W, b = H;
     for (let i = 0; i < 5; i++) {
@@ -267,7 +307,7 @@ export class Engine {
     const L = U.uKeyDir.value;
     const c = this.shCam;
     const C = focus || this.cam.position;
-    c.position.copy(C).addScaledVector(L, 90);
+    c.position.copy(C).addScaledVector(L, 140);
     c.up.set(0, 1, 0);
     c.lookAt(C);
     c.updateMatrixWorld(true);
@@ -298,8 +338,13 @@ export class Engine {
     r.setRenderTarget(this.hdr);
     r.setClearColor(0.05, 0.02, 0.04, 1);
     r.clear(true, true, false);
+    r.info.autoReset = false;
+    r.info.reset();
     r.render(this.scene, this.cam);
     r.render(this.fx, this.cam);
+    this.drawCalls = r.info.render.calls;
+    this.triangles = r.info.render.triangles;
+    r.info.autoReset = true;
 
     this.mBright.uniforms.tC.value = this.hdr.texture;
     this.pass(this.mBright, this.bl[0][0]);

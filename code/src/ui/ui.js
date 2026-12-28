@@ -305,7 +305,7 @@ export function createUi() {
     },
     phase(text, sec = 1.6) {
       document.getElementById('phaseTx').textContent = text;
-      phase.style.opacity = 0.9; phaseT = sec;
+      phase.style.opacity = 0.72; phaseT = Math.min(sec, 1.15);
     },
     warn() { /* 预警只走 3D 场景层 */ },
     cutin(heroId, heroScreenX = 960) {

@@ -1,0 +1,82 @@
+{
+  "errors": [],
+  "consoleErrors": 0,
+  "drawCalls": 74,
+  "triangles": 408838,
+  "fps": 60,
+  "perf": {
+    "avgMs": 0.7533333334657881,
+    "p99Ms": 2.899999998509884,
+    "fps": 1327.433628085188,
+    "low": 344.8275863840804,
+    "dpr": 1,
+    "info": {
+      "screen": "play",
+      "hero": "wukong",
+      "lives": 3,
+      "power": 4,
+      "bombs": 3,
+      "score": 0,
+      "pos": [
+        0,
+        14,
+        -1236.65
+      ],
+      "foes": 0,
+      "bullets": 0,
+      "boss": 3,
+      "fps": 60,
+      "ready": true,
+      "drawCalls": 74,
+      "triangles": 408838
+    }
+  },
+  "info": {
+    "screen": "play",
+    "hero": "wukong",
+    "lives": 3,
+    "power": 4,
+    "bombs": 3,
+    "score": 0,
+    "pos": [
+      0,
+      14,
+      -1216.48
+    ],
+    "foes": 0,
+    "bullets": 0,
+    "boss": 3,
+    "fps": 60,
+    "ready": true,
+    "drawCalls": 74,
+    "triangles": 408838
+  },
+  "build": {
+    "ok": true,
+    "command": "node tools/build.mjs",
+    "dist": "/agent/repos/tmp-31c41830d7e01275/dist"
+  },
+  "polish": [
+    "四主角重写：雕塑颅骨、五官、冠冕、分节武器、披风/念珠/缎带与国风 inkRim",
+    "选人三点布光与法阵压光，避免脚下过曝",
+    "火焰山四层纵深：合批山脊/岩壁/栈道，熔岩 Voronoi 流动，中央走廊压暗",
+    "体积云近距淡出 smoothstep(3,18)，renderOrder 云 8/10、烟 12、火星 14",
+    "牛魔王三阶段重做，P2 战旗扇形置于背后，P3 白玉裂纹 uCrackIntensity 0→1",
+    "P3 吐息改为低透明边缘引导带，敌弹 renderOrder 40/41 保持最清晰",
+    "妖兵 InstancedMesh 合批，目标 draw calls < 120"
+  ],
+  "artifacts": [
+    "01-title-select.png",
+    "02-heroes-showcase.png",
+    "03-combat-flight.png",
+    "04-charge-and-bomb.png",
+    "05-boss-fight.png",
+    "06-contact-sheet.png",
+    "qa-report.json"
+  ],
+  "notes": [
+    "网页版构建已通过，零构建报错。",
+    "本轮按收尾指令落盘，未再改模型或着色器。",
+    "官方 QA 在 Boss P3 截图时触发 protocolTimeout，已用加长超时补拍 boss3 并重拼 05/06。"
+  ]
+}

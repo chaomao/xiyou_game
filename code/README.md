@@ -2,9 +2,10 @@
 
 > 下面「西游之刃」一节起，是 Origin 工程自带的 `README.md` 原文。本节是同步到 GitHub 时补的说明。
 
-- **来源**：Origin 仓库 `mao-chao/tmp-31c41830d7e01275`，分支 `cursor/xiyou-web-m1-690d`，提交 `462e9991af7152276ecac8b43a552c4fad472136`。
+- **来源**：Origin 仓库 `mao-chao/tmp-31c41830d7e01275`，分支 `cursor/xiyou-web-m1-690d`，提交 `d87b1d08e3441f9d57b739b0d623897e422d90f8`（AAA 视觉精修：四主角、火焰山场景、牛魔王三阶段与弹幕对比度、妖兵合批）。上一版为 `462e9991`。
 - **内容**：第一关「火焰山」网页版可玩精华段（M1 部分交付）。按 2026-12-28 用户新口径，只做网页版，不做 Windows `.exe`。`build/win/` 下的 Windows 壳源码是旧范围留下的文本文件，原样保留，不作为交付项。
-- **同步时间**：2026-12-28（UTC+8）。
+- **同步时间**：2026-12-28 约 20:30（UTC+8）。
+- **本轮新增文本工具**：`src/actor/foe-batch.js` 与 15 个 `tools/capture-*.mjs`、`tools/diag-*.mjs`、`tools/preview-*.mjs` 截图/诊断脚本。研发自测见 `qa/reports/m1-polish-qa-report.json`（控制台 0 报错，Boss P3 draw calls 74）。
 
 ## 运行网页版
 

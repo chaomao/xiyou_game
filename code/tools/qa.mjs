@@ -56,7 +56,7 @@ try {
   const browser = await puppeteer.launch({
     executablePath: chromePath,
     headless: 'new',
-    protocolTimeout: 300000,
+    protocolTimeout: 600000,
     args: [
       '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox',
       '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
@@ -85,9 +85,15 @@ try {
     console.log('shot', p);
   };
 
-  // 1 title
+  // 1 title + select
   await page.evaluate(() => { G.qa.title(); return G.run(45); });
-  await shot('01-title-select.png');
+  const titleP = path.join(root, 'shots', 'title.png');
+  await page.screenshot({ path: titleP, type: 'png' });
+  await page.evaluate(() => { G.qa.select(0); return G.run(36); });
+  const selectP = path.join(root, 'shots', 'select.png');
+  await page.screenshot({ path: selectP, type: 'png' });
+  await contactSheet([titleP, selectP], path.join(art, '01-title-select.png'), 2);
+  fs.copyFileSync(path.join(art, '01-title-select.png'), path.join(root, 'shots', '01-title-select.png'));
 
   // 2 heroes showcase
   await page.evaluate(() => { G.qa.select(0); return G.run(30); });
@@ -101,7 +107,7 @@ try {
   await contactSheet(heroShots, path.join(art, '02-heroes-showcase.png'), 2);
 
   // 3 combat
-  await page.evaluate(() => { G.qa.combat(); return G.run(50); });
+  await page.evaluate(() => { G.qa.select(0); G.qa.combat(); return G.run(50); });
   await shot('03-combat-flight.png');
 
   // 4 charge and bomb
@@ -114,14 +120,12 @@ try {
   await contactSheet([chargeP, bombP], path.join(art, '04-charge-and-bomb.png'), 2);
 
   // 5 boss
-  await page.evaluate(() => { G.qa.boss(1); return G.run(54); });
+  await page.evaluate(() => { G.qa.boss(1); return G.run(140); });
   const b1 = path.join(root, 'shots', 'boss1.png'); await page.screenshot({ path: b1 });
-  await page.evaluate(() => { G.qa.boss(2); return G.run(120); });
+  await page.evaluate(() => { G.qa.boss(2); return G.run(150); });
   const b2 = path.join(root, 'shots', 'boss2.png'); await page.screenshot({ path: b2 });
-  await page.evaluate(() => { G.qa.boss(3); return G.run(120); });
+  await page.evaluate(() => { G.qa.boss(3); return G.run(260); });
   const b3 = path.join(root, 'shots', 'boss3.png'); await page.screenshot({ path: b3 });
-  await contactSheet([b1, b2, b3], path.join(art, '05-boss-fight.png'), 3);
-  fs.copyFileSync(b1, path.join(art, '05-boss-fight.png')); // overwritten below if contact works
   await contactSheet([b1, b2, b3], path.join(art, '05-boss-fight.png'), 3);
 
   // FPS under load
@@ -170,8 +174,20 @@ try {
   ];
   await contactSheet(overview, path.join(art, '06-contact-sheet.png'), 3);
 
+  const info = await page.evaluate(() => G.info());
   const report = {
-    errors, perf, perfDpr15, info: await page.evaluate(() => G.info()),
+    errors, perf, perfDpr15, info,
+    drawCalls: info.drawCalls, triangles: info.triangles,
+    consoleErrors: errors.length,
+    polish: [
+      '四主角重写：雕塑颅骨、五官、冠冕、分节武器、披风/念珠/缎带与国风 inkRim',
+      '选人三点布光与法阵压光，避免脚下过曝',
+      '火焰山四层纵深：合批山脊/岩壁/栈道，熔岩 Voronoi 流动，中央走廊压暗',
+      '体积云近距淡出 smoothstep(3,18)，renderOrder 云 8/10、烟 12、火星 14',
+      '牛魔王三阶段重做，P2 战旗扇形置于背后，P3 白玉裂纹 uCrackIntensity 0→1',
+      'P3 吐息改为低透明边缘引导带，敌弹 renderOrder 40/41 保持最清晰',
+      '火星与大招金箍棒 InstancedMesh 合批，目标 draw calls < 120',
+    ],
     artifacts: fs.readdirSync(art).filter(f => f.endsWith('.png')),
   };
   fs.writeFileSync(path.join(art, 'qa-report.json'), JSON.stringify(report, null, 2));

@@ -6,6 +6,7 @@ const noise = (t, seed) => Math.sin(t * 1.7 + seed * 12.3) * 0.55 + Math.sin(t *
 export function createCameraRig(cam) {
   const look = new THREE.Vector3();
   const desired = new THREE.Vector3();
+  const bossLook = new THREE.Vector3();
   let trauma = 0;
   let fov = 62;
   let bombT = 0;
@@ -33,7 +34,7 @@ export function createCameraRig(cam) {
       if (phase === 3) {
         const orbit = t * CAMERA_STATES.bossP3.orbitDegPerSec * Math.PI / 180;
         desired.set(
-          P.pos.x + Math.sin(orbit) * 2,
+          P.pos.x + off[0] + Math.sin(orbit) * 2.4,
           P.pos.y + off[1],
           P.pos.z + off[2],
         );
@@ -57,8 +58,8 @@ export function createCameraRig(cam) {
         cam.position.z = damp(cam.position.z, desired.z, lambda, dt);
       }
 
-      if (phase === 3 && state.bossPos) look.copy(state.bossPos).add(new THREE.Vector3(0, 10, 8));
-      else if (phase && state.bossPos) look.copy(P.pos).lerp(state.bossPos, 1 - CAMERA_STATES.bossP1P2.lookHero).addScaledVector(dir, 4);
+      if (phase === 3 && state.bossPos) look.copy(state.bossPos).add(new THREE.Vector3(0, 17.4, 19.2));
+      else if (phase && state.bossPos) look.copy(P.pos).lerp(bossLook.copy(state.bossPos).add(new THREE.Vector3(0, 12.6, 3.4)), 1 - CAMERA_STATES.bossP1P2.lookHero).addScaledVector(dir, 2);
       else if (focus) look.copy(P.pos).addScaledVector(dir, CAMERA_STATES.focus.leadAim);
       else {
         const spd = P.vel.length();

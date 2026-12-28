@@ -18,14 +18,14 @@ export const DODGE_ROLL = {
 };
 
 export const CAMERA_STATES = {
-  cruise: { offset: [0, 2.6, 10.5], leadSpeed: 6, leadAim: 2, fov: 62, fovMin: 58, fovMax: 68, posLambda: 8, fovLambda: 6 },
+  cruise: { offset: [1.15, 2.05, 8.15], leadSpeed: 6, leadAim: 2, fov: 60, fovMin: 58, fovMax: 68, posLambda: 8, fovLambda: 6 },
   sprintFov: 72,
   focus: { offset: [0, 2.2, 9.2], leadAim: 8, fov: 56, posLambda: 10 },
   charge: { fov: 54, enterFrames: 12, exitFrames: 10 },
   melee: { offset: [0.4, 2.4, 8.6], lead: 5, fov: 60, posLambda: 14, fovLambda: 10 },
   bomb: { pullback: { wukong: 1.15, bajie: 1.12, wujing: 1.12, longma: 1.12 }, fov: 68, orbitDeg: 40 },
-  bossP1P2: { offset: [0, 3.0, 12.0], fov: 64, posLambda: 6, lookHero: 0.65, lookBoss: 0.35 },
-  bossP3: { offset: [0, -4.5, 14], fov: 70, orbitDegPerSec: 6, posLambda: 4 },
+  bossP1P2: { offset: [8.8, 4.8, 17.8], fov: 48, posLambda: 6, lookHero: 0.08, lookBoss: 0.92 },
+  bossP3: { offset: [16.5, 8.4, 54.0], fov: 44, orbitDegPerSec: 4, posLambda: 4 },
 };
 
 export const TRAUMA = {
