@@ -80,6 +80,11 @@ vec3 shadePBR(Surf s){
   col += vec3(1.0, 0.90, 0.68) * tight * s.metal * 0.16;
   float fill = sat(dot(N, -L) * 0.22 + 0.12);
   col += s.alb * mix(uAmbGnd, uAmbSky, 0.45) * fill * mix(0.22, 0.08, s.metal);
+  float under = sat(-N.y);
+  float wall = sat(1.0 - abs(N.y));
+  float lavaBounce = under * 1.18 + wall * 0.68;
+  col += s.alb * vec3(1.38, 0.54, 0.14) * lavaBounce * 1.28;
+  col += vec3(0.72, 0.28, 0.08) * (under * 0.58 + wall * 0.34);
   float rim = pow(1.-nv, max(uRimPower, 1.2)) * s.rim;
   col += uRimCol * rim * mix(vec3(1.), s.alb, .55) * 0.46;
   float fres = pow(1.-nv, max(uRimPower, 1.2));

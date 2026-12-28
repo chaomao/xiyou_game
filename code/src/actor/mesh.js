@@ -136,11 +136,11 @@ export class MeshBuf {
     if (geo !== src) geo.dispose();
     return this;
   }
-  sphere(r, x, y, z, ws = 22, hs = 16, sx = 1, sy = 1, sz = 1, col) {
-    return this.addGeo(new THREE.SphereGeometry(r, Math.max(ws, 20), Math.max(hs, 14)), x, y, z, 0, 0, 0, sx, sy, sz, col);
+  sphere(r, x, y, z, ws = 12, hs = 8, sx = 1, sy = 1, sz = 1, col) {
+    return this.addGeo(new THREE.SphereGeometry(r, Math.max(ws, 10), Math.max(hs, 8)), x, y, z, 0, 0, 0, sx, sy, sz, col);
   }
   capsule(r, len, x, y, z, rx = 0, ry = 0, rz = 0, col) {
-    return this.addGeo(new THREE.CapsuleGeometry(r, len, 8, 16), x, y, z, rx, ry, rz, 1, 1, 1, col);
+    return this.addGeo(new THREE.CapsuleGeometry(r, len, 4, 10), x, y, z, rx, ry, rz, 1, 1, 1, col);
   }
   cyl(rt, rb, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 16, col) {
     return this.addGeo(new THREE.CylinderGeometry(rt, rb, h, seg, 1, false), x, y, z, rx, ry, rz, 1, 1, 1, col);
@@ -199,7 +199,7 @@ export function torsoGeometry(chest, waist, hip, h, seg = 28) {
   return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
 }
 
-export function humanoidTorso(chest, waist, hip, h, depth = 0.70, seg = 32) {
+export function humanoidTorso(chest, waist, hip, h, depth = 0.70, seg = 18) {
   const geo = torsoGeometry(chest, waist, hip, h, seg);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -276,7 +276,7 @@ export function plateGeometry(w, h, thick = 0.022, curve = 0.05) {
 export function bullHeadGeometry(s = 1) {
   const b = new MeshBuf();
   const r = 1.08 * s;
-  const skull = new THREE.SphereGeometry(r, 48, 36);
+  const skull = new THREE.SphereGeometry(r, 24, 18);
   const p = skull.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -307,17 +307,18 @@ export function bullHeadGeometry(s = 1) {
       v.x *= 1 - 0.28 * t;
       if (v.z > 0) v.z *= 1 - 0.10 * t;
     }
-    if (v.z > r * 0.28 && ny < -0.02 && Math.abs(v.x) < r * 0.46) {
-      v.z += r * 0.16;
+    if (v.z > r * 0.22 && ny < 0.04 && Math.abs(v.x) < r * 0.52) {
+      v.z += r * 0.34;
+      v.y -= r * 0.04;
     }
     if (v.y > r * 0.42) v.y *= 0.92;
     p.setXYZ(i, v.x, v.y, v.z);
   }
   skull.computeVertexNormals();
   b.addGeo(skull, 0, 0.04 * s, 0);
-  b.sphere(0.62 * s, 0, -0.30 * s, 0.98 * s, 28, 18, 1.32, 0.70, 1.05);
-  b.sphere(0.50 * s, 0, -0.38 * s, 1.42 * s, 24, 16, 1.46, 0.66, 0.88);
-  b.sphere(0.42 * s, 0, -0.36 * s, 1.72 * s, 22, 14, 1.58, 0.68, 0.52);
+  b.sphere(0.70 * s, 0, -0.28 * s, 1.28 * s, 16, 12, 1.48, 0.78, 1.28);
+  b.sphere(0.58 * s, 0, -0.36 * s, 1.88 * s, 14, 10, 1.62, 0.74, 1.12);
+  b.sphere(0.48 * s, 0, -0.34 * s, 2.32 * s, 12, 10, 1.72, 0.76, 0.72);
   b.sphere(0.40 * s, 0, -0.78 * s, 0.86 * s, 18, 12, 1.28, 0.42, 1.12);
   b.sphere(0.28 * s, -1.12 * s, 0.18 * s, -0.10 * s, 16, 12, 0.26, 1.22, 0.72);
   b.sphere(0.28 * s, 1.12 * s, 0.18 * s, -0.10 * s, 16, 12, 0.26, 1.22, 0.72);
@@ -329,7 +330,7 @@ export function bullHeadGeometry(s = 1) {
 }
 
 export function cloudLobeGeometry(seed = 1) {
-  const raw = new THREE.IcosahedronGeometry(1, 3);
+  const raw = new THREE.IcosahedronGeometry(1, 1);
   const g = weldByPosition(raw);
   raw.dispose();
   const p = g.attributes.position;
@@ -352,7 +353,7 @@ export function cloudLobeGeometry(seed = 1) {
 }
 
 function cloudLobeLite(seed = 1) {
-  const raw = new THREE.IcosahedronGeometry(1, 2);
+  const raw = new THREE.IcosahedronGeometry(1, 1);
   const g = weldByPosition(raw);
   raw.dispose();
   const p = g.attributes.position;
@@ -373,14 +374,11 @@ function cloudLobeLite(seed = 1) {
 export function cloudClusterGeometry(seed = 1) {
   const b = new MeshBuf();
   const lobes = [
-    [0.00, 0.00, 0.00, 1.22, 0.78, 1.12, seed],
-    [0.64, 0.08, 0.18, 0.64, 0.48, 0.60, seed + 1.3],
-    [-0.60, 0.06, 0.12, 0.60, 0.46, 0.56, seed + 2.1],
-    [0.16, 0.18, -0.48, 0.54, 0.42, 0.52, seed + 3.4],
-    [-0.18, 0.14, 0.46, 0.50, 0.40, 0.48, seed + 4.2],
-    [0.34, 0.16, 0.08, 0.42, 0.36, 0.40, seed + 5.1],
-    [-0.30, 0.14, -0.10, 0.40, 0.34, 0.38, seed + 6.0],
-    [0.04, 0.26, 0.02, 0.48, 0.40, 0.44, seed + 7.2],
+    [0.00, 0.00, 0.00, 1.28, 0.82, 1.18, seed],
+    [0.58, 0.08, 0.16, 0.70, 0.50, 0.64, seed + 1.3],
+    [-0.54, 0.06, 0.10, 0.66, 0.48, 0.60, seed + 2.1],
+    [0.12, 0.16, -0.42, 0.58, 0.44, 0.54, seed + 3.4],
+    [-0.10, 0.18, 0.38, 0.52, 0.40, 0.50, seed + 4.2],
   ];
   for (const [x, y, z, sx, sy, sz, s] of lobes) {
     b.addGeo(cloudLobeLite(s), x, y, z, 0, s * 0.35, 0, sx, sy, sz);
@@ -438,7 +436,7 @@ export function maneStripGeometry(len = 7.2, wid = 0.85) {
 }
 
 export function oxBodyGeometry() {
-  const geo = new THREE.SphereGeometry(1, 64, 48);
+  const geo = new THREE.SphereGeometry(1, 28, 20);
   const p = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -563,7 +561,7 @@ export function bullHornGeometry(side, len, rad) {
     ));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const geo = new THREE.TubeGeometry(curve, 36, rad, 12, false);
+  const geo = new THREE.TubeGeometry(curve, 20, rad, 8, false);
   const p = geo.attributes.position;
   const v = new THREE.Vector3();
   const c = new THREE.Vector3();
@@ -672,7 +670,7 @@ export function ribbonGeometry(segs = 56, width = 0.22, len = 2.6) {
 }
 
 export function skullGeometry(r = 0.05) {
-  const geo = new THREE.SphereGeometry(r, 28, 22);
+  const geo = new THREE.SphereGeometry(r, 16, 12);
   const p = geo.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -1057,8 +1055,8 @@ function smoothRidge(geo, cols, rows, passes = 2) {
 }
 
 export function ridgeGeometry(w, h, d, seed = 1, seg = 28) {
-  const cols = Math.max(36, seg);
-  const rows = Math.max(28, Math.round(seg * 0.78));
+  const cols = Math.max(16, seg);
+  const rows = Math.max(12, Math.round(seg * 0.72));
   const g = new THREE.PlaneGeometry(w, d, cols, rows);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
@@ -1106,7 +1104,7 @@ export function displaceRock(geo, amp = 1.4, freq = 0.045) {
 }
 
 export function cliffWallGeometry(w = 18, h = 82, d = 36, seed = 1) {
-  const g = new THREE.BoxGeometry(w, h, d, 22, 34, 10);
+  const g = new THREE.BoxGeometry(w, h, d, 10, 16, 6);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -1128,4 +1126,30 @@ export function cliffWallGeometry(w = 18, h = 82, d = 36, seed = 1) {
   }
   g.computeVertexNormals();
   return weldByPosition(g, 2e-3);
+}
+
+export function cloudRibbonGeometry(len = 4.6, wid = 0.88, segs = 36) {
+  const p = [], n = [], u = [], ix = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const fade = Math.sin(Math.PI * Math.min(1, t * 1.08));
+    const w = wid * (0.78 - t * 0.58) * (0.42 + 0.58 * fade);
+    const z = -t * len;
+    const y = Math.sin(t * Math.PI) * 0.04 - t * t * 0.22;
+    const x = Math.sin(t * 4.2) * 0.05 * t;
+    p.push(x - w, y - 0.05, z, x, y + 0.10, z, x + w, y - 0.05, z);
+    n.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    u.push(0, t, 0.5, t, 1, t);
+    if (i < segs) {
+      const a = i * 3;
+      ix.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
 }

@@ -1,11 +1,45 @@
 import * as THREE from 'three';
 import { pbr, glow } from '../gfx/engine.js';
-import { MeshBuf, hornGeometry, bullHornGeometry, sculptSkull, bullHeadGeometry, limbGeometry, plateGeometry, oxBodyGeometry, oxLegGeometry, oxNeckGeometry, bullKingTorso, maneStripGeometry } from './mesh.js';
+import { MeshBuf, hornGeometry, bullHornGeometry, sculptSkull, bullHeadGeometry, limbGeometry, plateGeometry, oxBodyGeometry, oxLegGeometry, oxNeckGeometry, bullKingTorso, maneStripGeometry, prepareSmooth, mergeIndexed } from './mesh.js';
 
 function add(g, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
   g.add(m); return m;
+}
+
+function markKeep(obj) {
+  obj.userData.keep = true;
+  obj.traverse(c => { c.userData.keep = true; });
+  return obj;
+}
+
+function mergeGroup(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const doomed = [];
+  group.traverse(o => {
+    if (!o.isMesh || o.userData.keep) return;
+    if (o.material?.transparent) return;
+    let p = o.parent;
+    while (p && p !== group) {
+      if (p.userData.keep) return;
+      p = p.parent;
+    }
+    const geo = prepareSmooth(o.geometry.clone());
+    geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const key = o.material.uuid;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+    buckets.get(key).geos.push(geo);
+    doomed.push(o);
+  });
+  for (const o of doomed) o.parent?.remove(o);
+  for (const bucket of buckets.values()) {
+    const geos = bucket.geos;
+    group.add(new THREE.Mesh(geos.length === 1 ? geos[0] : mergeIndexed(geos), bucket.mat));
+  }
 }
 
 function bullSkull(r) {
@@ -171,8 +205,9 @@ function ironStaff() {
 
 export function buildBoss() {
   const root = new THREE.Group();
-  const hide = pbr({ alb: '#A86A52', metal: 0.10, rough: 0.44, bump: 0.18, rim: 1.42, paint: 0, emi: '#4a2010', emiK: 0.08, rimPower: 2.8, ink: 0.72, gold: 0.90, wrap: 0.40 });
-  const armor = pbr({ alb: '#3A2C28', metal: 0.78, rough: 0.28, bump: 0.14, rim: 1.22, paint: 5, emi: '#2a1008', emiK: 0.04, rimPower: 2.6, ink: 0.72, gold: 0.94 });
+  const hide = pbr({ alb: '#5A3428', metal: 0.12, rough: 0.50, bump: 0.16, rim: 1.18, paint: 0, emi: '#3a180c', emiK: 0.05, rimPower: 2.8, ink: 0.62, gold: 0.72, wrap: 0.48 });
+  const face = pbr({ alb: '#8A5640', metal: 0.08, rough: 0.44, bump: 0.14, rim: 1.16, paint: 0, emi: '#4a2010', emiK: 0.06, rimPower: 2.6, ink: 0.58, gold: 0.64, wrap: 0.52 });
+  const armor = pbr({ alb: '#3A3E48', metal: 0.90, rough: 0.24, bump: 0.12, rim: 1.28, paint: 5, emi: '#2a1810', emiK: 0.08, rimPower: 2.6, ink: 0.58, gold: 0.92 });
   const gold = pbr({ alb: '#E0B45A', metal: 0.92, rough: 0.24, bump: 0.06, rim: 0.86, paint: 5 });
   const horn = pbr({ alb: '#C4A882', metal: 0.18, rough: 0.42, bump: 0.10, rim: 0.62, emi: '#2a180c', emiK: 0.03 });
   const eye = pbr({ alb: '#FFC233', metal: 0.08, rough: 0.12, emi: '#FFC233', emiK: 2.2, bump: 0 });
@@ -194,7 +229,7 @@ export function buildBoss() {
   body.sphere(1.12, -1.32, 0.42, 0.24, 12, 8, 1.18, 0.52, 1.42);
   body.sphere(1.12, 1.32, 0.42, 0.24, 12, 8, 1.18, 0.52, 1.42);
   add(p1, body.build(), hide);
-  add(p1, bullHeadGeometry(2.55), hide, 0, 9.92, 0.78);
+  add(p1, bullHeadGeometry(2.72), face, 0, 9.88, 1.05);
   const arm = new MeshBuf();
   arm.addGeo(bullKingTorso(), 0, 3.15, 0.08, 0, 0, 0, 1.06, 0.76, 1.02);
   arm.addGeo(plateGeometry(2.85, 2.35, 0.28, 0.28), 0, 6.72, 2.78);
@@ -202,8 +237,12 @@ export function buildBoss() {
   arm.addGeo(plateGeometry(1.15, 1.85, 0.22, 0.18), 1.15, 6.35, 2.42, 0.08, -0.42, -0.08);
   arm.sphere(0.62, 0, 6.78, 2.88, 12, 8, 1.55, 0.78, 0.42);
   add(p1, arm.build(), armor);
-  add(p1, bullHornGeometry(-1, 12.6, 1.38), horn, -2.15, 11.72, 0.22);
-  add(p1, bullHornGeometry(1, 12.6, 1.38), horn, 2.15, 11.72, 0.22);
+  add(p1, bullHornGeometry(-1, 13.4, 0.28), horn, -2.35, 11.72, 0.18);
+  add(p1, bullHornGeometry(1, 13.4, 0.28), horn, 2.35, 11.72, 0.18);
+  const seam = pbr({ alb: '#FF6A22', metal: 0.22, rough: 0.28, emi: '#FF6A22', emiK: 0.85, bump: 0 });
+  add(p1, new THREE.TorusGeometry(2.55, 0.055, 6, 22), seam, 0, 6.55, 0.18, Math.PI / 2, 0, 0);
+  add(p1, plateGeometry(3.15, 1.15, 0.22, 0.16), armor, -3.55, 8.05, 0.42, 0.18, 0.35, 0.22);
+  add(p1, plateGeometry(3.15, 1.15, 0.22, 0.16), armor, 3.55, 8.05, 0.42, 0.18, -0.35, -0.22);
   add(p1, new THREE.TorusGeometry(2.42, 0.08, 8, 28), gold, 0, 5.15, 0.12, Math.PI / 2, 0, 0);
   const nose = pbr({ alb: '#2A1612', metal: 0.08, rough: 0.42, bump: 0.06, rim: 0.42 });
   const socket = pbr({ alb: '#1A0E0C', metal: 0.04, rough: 0.55, bump: 0, rim: 0.2 });
@@ -230,22 +269,18 @@ export function buildBoss() {
   staff.position.set(3.7, 5.6, 0.55);
   staff.rotation.z = -0.18;
   p1.add(staff);
-  const shL = beastHead(-1); shL.position.set(-4.15, 8.15, 0.55); shL.scale.setScalar(1.18); p1.add(shL);
-  const shR = beastHead(1); shR.position.set(4.15, 8.15, 0.55); shR.scale.setScalar(1.18); p1.add(shR);
-  const mount = new MeshBuf();
-  mount.sphere(2.5, 0, 0.6, 0.3, 16, 12, 1.5, 0.58, 1.95);
-  mount.sphere(1.25, 0, 1.25, 3.3, 12, 10, 1.15, 0.78, 1.35);
-  mount.sphere(0.55, 0, 1.7, 4.3, 10, 8, 1.1, 0.7, 1.2);
-  add(p1, mount.build(), pbr({ alb: '#2B3A44', metal: 0.18, rough: 0.42, bump: 0.16, rim: 0.75, emi: '#123040', emiK: 0.28, alpha: 0.72 }));
-  add(p1, new THREE.SphereGeometry(0.18, 8, 6), glow({ col: '#ffb703', k: 1.7 }), -0.42, 1.55, 4.35);
-  add(p1, new THREE.SphereGeometry(0.18, 8, 6), glow({ col: '#ffb703', k: 1.7 }), 0.42, 1.55, 4.35);
+  const shL = beastHead(-1); shL.position.set(-4.35, 8.25, 0.42); shL.scale.setScalar(0.96); p1.add(shL);
+  const shR = beastHead(1); shR.position.set(4.35, 8.25, 0.42); shR.scale.setScalar(0.96); p1.add(shR);
+  markKeep(staff); markKeep(shL); markKeep(shR);
+  mergeGroup(shL); mergeGroup(shR); mergeGroup(staff); mergeGroup(p1);
   p1.scale.setScalar(1.18);
   root.add(p1);
 
   const p2 = new THREE.Group();
   p2.visible = false;
   p2.name = 'BossP2Group';
-  const hide2 = pbr({ alb: '#8A4030', metal: 0.14, rough: 0.44, bump: 0.18, rim: 1.32, paint: 1, emi: '#ff4500', emiK: 0.12, rimPower: 2.6, ink: 0.74, gold: 0.88, crackK: 0.78, wrap: 0.36 });
+  const hide2 = pbr({ alb: '#6E4032', metal: 0.14, rough: 0.42, bump: 0.16, rim: 1.18, paint: 1, emi: '#ff4500', emiK: 0.08, rimPower: 2.6, ink: 0.68, gold: 0.80, crackK: 0.48, wrap: 0.42 });
+  const face2 = pbr({ alb: '#9A6244', metal: 0.08, rough: 0.42, bump: 0.12, rim: 1.10, paint: 0, emi: '#ff6a22', emiK: 0.06, rimPower: 2.6, ink: 0.60, gold: 0.70, crackK: 0.36, wrap: 0.48 });
   const body2 = new MeshBuf();
   body2.addGeo(bullKingTorso(), 0, 2.2, 0);
   body2.sphere(1.38, 0, 7.68, 0.20, 22, 16, 1.46, 0.64, 0.92);
@@ -256,15 +291,18 @@ export function buildBoss() {
   body2.addGeo(limbGeometry(1.12, 0.94, 2.9), -1.32, 0.55, 0);
   body2.addGeo(limbGeometry(1.12, 0.94, 2.9), 1.32, 0.55, 0);
   add(p2, body2.build(), hide2);
-  add(p2, bullHeadGeometry(2.28), hide2, 0, 9.82, 0.62);
+  add(p2, bullHeadGeometry(2.48), face2, 0, 9.78, 0.92);
   const shard = new MeshBuf();
   shard.lathe([[2.0, 0], [2.4, 0.3], [2.2, 1.2]], 0, 4.6, 0.2, 0.2, 0, 0, 16);
   shard.box(1.4, 1.1, 0.16, -1.6, 6.6, 1.6, 0.2, 0.3, 0.1);
   shard.box(1.3, 1.0, 0.16, 1.7, 6.4, 1.5, 0.15, -0.25, -0.1);
   add(p2, shard.build(), armor);
   const horn2 = pbr({ alb: '#E0A040', metal: 0.72, rough: 0.26, emi: '#FF8C2B', emiK: 0.85, bump: 0.06 });
-  add(p2, bullHornGeometry(-1, 11.6, 0.92), horn2, -1.72, 11.18, 0.22);
-  add(p2, bullHornGeometry(1, 11.6, 0.92), horn2, 1.72, 11.18, 0.22);
+  add(p2, bullHornGeometry(-1, 12.8, 0.26), horn2, -2.05, 11.22, 0.18);
+  add(p2, bullHornGeometry(1, 12.8, 0.26), horn2, 2.05, 11.22, 0.18);
+  add(p2, plateGeometry(3.05, 1.22, 0.22, 0.16), armor, -3.35, 7.95, 0.38, 0.16, 0.32, 0.20);
+  add(p2, plateGeometry(3.05, 1.22, 0.22, 0.16), armor, 3.35, 7.95, 0.38, 0.16, -0.32, -0.20);
+  add(p2, new THREE.TorusGeometry(2.35, 0.05, 6, 20), pbr({ alb: '#FF7A28', metal: 0.2, rough: 0.3, emi: '#FF6A22', emiK: 0.72 }), 0, 6.35, 0.16, Math.PI / 2, 0, 0);
   add(p2, new THREE.SphereGeometry(0.64, 16, 12), pbr({ alb: '#1A0C0A', rough: 0.5, bump: 0 }), -1.10, 9.98, 2.52, 0, 0, 0, 1.18, 0.74, 0.36);
   add(p2, new THREE.SphereGeometry(0.64, 16, 12), pbr({ alb: '#1A0C0A', rough: 0.5, bump: 0 }), 1.10, 9.98, 2.52, 0, 0, 0, 1.18, 0.74, 0.36);
   add(p2, new THREE.SphereGeometry(0.44, 16, 12), eye, -1.12, 10.06, 3.18);
@@ -295,21 +333,27 @@ export function buildBoss() {
     pole.position.set(Math.sin(a) * 6.6, 5.2, -8.2 - Math.cos(a) * 1.8);
     pole.rotation.z = -a * 0.42;
     pole.rotation.y = a * 0.08;
+    markKeep(flag);
+    mergeGroup(pole);
+    markKeep(pole);
     p2.add(pole);
     banners.push({ pole, flag, a });
   }
-  p2.scale.setScalar(1.18);
+  markKeep(staff2);
+  mergeGroup(staff2);
+  mergeGroup(p2);
+  p2.scale.setScalar(1.16);
   root.add(p2);
 
   const p3 = new THREE.Group();
   p3.visible = false;
   p3.name = 'BossP3WhiteOxGroup';
   const white = pbr({
-    alb: '#F4EFE6', metal: 0.08, rough: 0.38, bump: 0.12, rim: 1.05, paint: 6,
-    emi: '#fff8ee', emiK: 0.004, sheen: 0.28, rimPower: 3.2, ink: 0.78, gold: 0.55, crackK: 0, wrap: 0.30,
+    alb: '#FFFDF8', metal: 0.03, rough: 0.34, bump: 0.06, rim: 0.70, paint: 6,
+    emi: '#fffaf4', emiK: 0.06, sheen: 0.16, rimPower: 3.0, ink: 0.36, gold: 0.28, crackK: 0, wrap: 0.58,
   });
   const hoof = pbr({ alb: '#2A1C16', metal: 0.16, rough: 0.58, bump: 0.12, rim: 0.55, paint: 4 });
-  const maneM = glow({ col: '#ff6a22', k: 0.42, soft: 1.45 });
+  const maneM = glow({ col: '#ffb24a', k: 0.28, soft: 1.55 });
   const bull = new MeshBuf();
   bull.addGeo(oxBodyGeometry(), 0, 10.6, -3.2);
   bull.addGeo(oxNeckGeometry(), 0, 11.4, 7.8);
@@ -334,8 +378,8 @@ export function buildBoss() {
   hooves.cyl(1.34, 1.62, 1.05, 5.0, 1.15, -9.4);
   add(p3, hooves.build(), hoof);
   const horn3 = pbr({ alb: '#F0E4CC', metal: 0.16, rough: 0.30, emi: '#FFB703', emiK: 0.04, bump: 0.10, rimPower: 3.2, ink: 0.86, gold: 0.52 });
-  add(p3, bullHornGeometry(-1, 17.2, 1.48), horn3, -3.4, 16.9, 15.2);
-  add(p3, bullHornGeometry(1, 17.2, 1.48), horn3, 3.4, 16.9, 15.2);
+  add(p3, bullHornGeometry(-1, 17.2, 0.58), horn3, -3.4, 16.8, 15.1);
+  add(p3, bullHornGeometry(1, 17.2, 0.58), horn3, 3.4, 16.8, 15.1);
   const socket3 = pbr({ alb: '#3A2A22', metal: 0.04, rough: 0.48, bump: 0, rim: 0.35, ink: 0.7 });
   add(p3, new THREE.SphereGeometry(1.05, 16, 12), socket3, -2.15, 14.55, 19.15, 0, 0, 0, 1.22, 0.78, 0.36);
   add(p3, new THREE.SphereGeometry(1.05, 16, 12), socket3, 2.15, 14.55, 19.15, 0, 0, 0, 1.22, 0.78, 0.36);
@@ -355,12 +399,13 @@ export function buildBoss() {
     mane.addGeo(maneStripGeometry(7.4 - t * 1.6, 0.92 - t * 0.18), sway, 16.4 - t * 0.18, 14.2 - i * 0.82, -0.42 - t * 0.22, 0, sway * 0.08);
   }
   add(p3, mane.build(), maneM);
-  p3.scale.setScalar(1.18);
+  mergeGroup(p3);
+  p3.scale.setScalar(1.12);
   root.add(p3);
 
   root.userData = {
     p1, p2, p3, staff, shL, shR, banners, white,
-    mats: [hide, armor, gold, horn, eye, cloth, hide2, white],
+    mats: [hide, face, armor, gold, horn, eye, cloth, hide2, face2, white],
     phase: 1, hp: 1, maxHp: 1, crackT: 0,
   };
   return root;

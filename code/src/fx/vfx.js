@@ -147,20 +147,46 @@ export function createVfx(scene, fx) {
   core.visible = false; ring.visible = false;
   let grazeT = 0;
 
-  const chargeAura = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.045, 8, 40), glow({ col: '#ffd27a', k: 1.15, soft: 1.05 }));
-  chargeAura.visible = false; chargeAura.renderOrder = 20;
+  const chargeAura = new THREE.Group();
+  const chargeRingA = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.13, 8, 40), glow({ col: '#ffd27a', k: 0.80, soft: 1.05 }));
+  const chargeRingB = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.09, 8, 40), glow({ col: '#7EE7FF', k: 0.72, soft: 1.15 }));
+  const chargeRingC = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.15, 8, 32), glow({ col: '#FFE7A3', k: 0.80, soft: 0.95 }));
+  const chargeCore = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), glow({ col: '#FFE7A3', k: 0.76, soft: 1.2 }));
+  const chargeBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.18, 9.4, 16, 1, true), glow({ col: '#FFD166', k: 0.80, soft: 1.05 }));
+  const chargeBeam2 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.62, 8.4, 14, 1, true), glow({ col: '#7EE7FF', k: 0.74, soft: 1.15 }));
+  const chargeSlash = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.22, 8, 32, Math.PI * 1.25), glow({ col: '#FFE7A3', k: 0.78, soft: 1.0 }));
+  chargeBeam.rotation.x = Math.PI / 2;
+  chargeBeam.position.z = 4.2;
+  chargeBeam2.rotation.x = Math.PI / 2;
+  chargeBeam2.position.z = 3.8;
+  chargeSlash.rotation.x = Math.PI / 2;
+  chargeSlash.position.y = 0.15;
+  chargeAura.add(chargeRingA, chargeRingB, chargeRingC, chargeCore, chargeBeam, chargeBeam2, chargeSlash);
+  chargeSlash.renderOrder = 20;
+  chargeAura.visible = false;
+  chargeAura.traverse(o => { if (o.isMesh) o.renderOrder = 20; });
   group.add(chargeAura);
+  const chargePtsN = 48;
+  const chargePos = new Float32Array(chargePtsN * 3);
+  const chargeGeo = new THREE.BufferGeometry();
+  chargeGeo.setAttribute('position', new THREE.BufferAttribute(chargePos, 3));
+  const chargePts = new THREE.Points(chargeGeo, new THREE.PointsMaterial({ color: '#FFE7A3', size: 0.52, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+  chargePts.visible = false; chargePts.renderOrder = 20; chargePts.frustumCulled = false;
+  group.add(chargePts);
 
-  const slash = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.18, 8, 28, Math.PI), glow({ col: '#ffd27a', k: 2.2, soft: 1.0 }));
-  slash.visible = false; slash.renderOrder = 38;
+  const slash = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.42, 8, 28, Math.PI), glow({ col: '#ffd27a', k: 0.80, soft: 1.0 }));
+  slash.visible = false; slash.renderOrder = 35;
   group.add(slash);
 
-  const bombRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), glow({ col: '#ffe9a8', k: 0.55, soft: 1.15 }));
+  const bombRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.52, 8, 48), glow({ col: '#ffe9a8', k: 0.78, soft: 1.15 }));
   bombRing.visible = false; bombRing.renderOrder = 35;
   group.add(bombRing);
+  const bombInk = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.18, 8, 48), glow({ col: '#C9A24A', k: 0.55, soft: 1.35, blend: 'alpha' }));
+  bombInk.visible = false; bombInk.renderOrder = 35;
+  group.add(bombInk);
 
-  const staffGeo = new THREE.CylinderGeometry(0.055, 0.055, 6.5, 6);
-  const staffMat = glow({ col: '#FFD166', k: 0.8, soft: 1.1 });
+  const staffGeo = new THREE.CylinderGeometry(0.34, 0.42, 20.0, 8);
+  const staffMat = glow({ col: '#FFD166', k: 0.58, soft: 1.15 });
   const staffMesh = new THREE.InstancedMesh(staffGeo, staffMat, VFX.bombStaffs);
   staffMesh.frustumCulled = false;
   staffMesh.renderOrder = 35;
@@ -241,12 +267,38 @@ export function createVfx(scene, fx) {
       }
     },
     showCharge(pos, k, hero) {
-      chargeAura.visible = k > 0.02;
+      const on = k > 0.02;
+      chargeAura.visible = on;
+      chargePts.visible = on;
       chargeAura.position.copy(pos);
-      chargeAura.scale.setScalar(0.92 + k * 0.18);
+      chargeAura.scale.setScalar(0.92 + k * 0.22);
       const cols = { wukong: '#FFE066', bajie: '#A855F7', wujing: '#2DD4BF', longma: '#BAE6FD' };
-      chargeAura.material.uniforms.uCol.value.set(cols[hero] || '#FFE066');
-      chargeAura.material.uniforms.uK.value = 0.85 + k * 0.45;
+      const col = cols[hero] || '#FFE066';
+      chargeRingA.material.uniforms.uCol.value.set(col);
+      chargeRingC.material.uniforms.uCol.value.set(col);
+      chargeCore.material.uniforms.uCol.value.set(col);
+      chargeBeam.material.uniforms.uCol.value.set(col);
+      chargeRingA.material.uniforms.uK.value = 0.70 + k * 0.10;
+      chargeRingB.material.uniforms.uK.value = 0.58 + k * 0.14;
+      chargeRingC.material.uniforms.uK.value = 0.74 + k * 0.06;
+      chargeCore.material.uniforms.uK.value = 0.66 + k * 0.12;
+      chargeBeam.material.uniforms.uK.value = 0.68 + k * 0.12;
+      chargeBeam2.material.uniforms.uK.value = 0.56 + k * 0.12;
+      chargeSlash.material.uniforms.uCol.value.set(col);
+      chargeSlash.material.uniforms.uK.value = 0.62 + k * 0.14;
+      chargeBeam.visible = k > 0.22;
+      chargeBeam2.visible = k > 0.22;
+      chargeSlash.visible = k > 0.18;
+      const t = performance.now() * 0.001;
+      for (let i = 0; i < chargePtsN; i++) {
+        const a = i / chargePtsN * Math.PI * 2 + t * 2.4;
+        const rad = 1.85 - ((t * 1.6 + i * 0.07) % 1) * 1.45;
+        chargePos[i * 3] = pos.x + Math.cos(a) * rad;
+        chargePos[i * 3 + 1] = pos.y + Math.sin(a * 1.3) * rad * 0.55;
+        chargePos[i * 3 + 2] = pos.z + Math.sin(a) * rad * 0.35;
+      }
+      chargeGeo.attributes.position.needsUpdate = true;
+      chargePts.material.color.set(col);
     },
     doSlash(pos, dir, hero) {
       slash.visible = true; slashT = 0.22;
@@ -256,17 +308,18 @@ export function createVfx(scene, fx) {
       slash.material.uniforms.uCol.value.set(cols[hero] || '#FFD166');
     },
     doBomb(pos) {
-      bombRing.visible = true; bombT = VFX.bombTime; bombOrigin.copy(pos);
+      bombRing.visible = true; bombInk.visible = true; bombT = VFX.bombTime; bombOrigin.copy(pos);
+      bombRing.position.copy(pos); bombInk.position.copy(pos);
+      bombRing.rotation.x = Math.PI / 2; bombInk.rotation.x = Math.PI / 2;
       for (let i = 0; i < staffs.length; i++) {
         const wave = Math.floor(i / 12);
         const a = (i % 12) / 12 * Math.PI * 2 + wave * 0.35;
         staffs[i].visible = true;
-        staffs[i].delay = wave * 0.16;
-        staffs[i].position.set(pos.x + Math.cos(a) * (10 + wave * 4), pos.y + 8 + wave * 2, pos.z - 6 + Math.sin(a) * (10 + wave * 4));
-        staffs[i].rotation.set(0.85, a, 0.35);
-        staffs[i].scale = 1.15;
+        staffs[i].delay = wave * 0.12;
+        staffs[i].position.set(pos.x + Math.cos(a) * (8 + wave * 5), pos.y + 14 + wave * 2.4, pos.z - 4 + Math.sin(a) * (8 + wave * 5));
+        staffs[i].rotation.set(0.06, a, 0.04);
+        staffs[i].scale = 1.05 + wave * 0.08;
       }
-      for (const b of eBullets) if (b.alive) { api.spark(b.pos, 2); b.alive = false; }
     },
     doBeam(from, to, hero) {
       beam.visible = true; beamT = 0.35;
@@ -329,29 +382,39 @@ export function createVfx(scene, fx) {
       }
       sparkMesh.count = sparkN;
       sparkMesh.instanceMatrix.needsUpdate = true;
+      if (chargeAura.visible) {
+        chargeRingA.rotation.z = t * 1.8;
+        chargeRingB.rotation.x = Math.PI / 2 + Math.sin(t * 1.4) * 0.2;
+        chargeRingB.rotation.z = -t * 1.3;
+        chargeRingC.rotation.y = t * 2.2;
+        chargeSlash.rotation.z = t * 1.6;
+      }
       if (slashT > 0) { slashT -= dt; slash.scale.setScalar(1 + (0.22 - slashT) * 4); if (slashT <= 0) slash.visible = false; }
       if (bombT > 0) {
         bombT -= dt;
         const u = 1 - bombT / VFX.bombTime;
-        bombRing.scale.setScalar(1 + u * 58);
-        bombRing.material.uniforms.uK.value = 0.55 * (bombT / VFX.bombTime);
+        bombRing.position.copy(bombOrigin);
+        bombInk.position.copy(bombOrigin);
+        bombRing.scale.setScalar(1 + u * 62);
+        bombInk.scale.setScalar(1.2 + u * 70);
+        bombRing.material.uniforms.uK.value = 0.72 * (bombT / VFX.bombTime);
+        bombInk.material.uniforms.uK.value = 0.48 * (bombT / VFX.bombTime);
         const elapsed = VFX.bombTime - bombT;
         let staffN = 0;
         for (let i = 0; i < staffs.length; i++) {
           const live = elapsed >= (staffs[i].delay || 0);
           staffs[i].visible = live && bombT > 0.15;
           if (!staffs[i].visible) continue;
-          staffs[i].position.y -= dt * 18;
-          staffs[i].rotation.z += dt * 3;
+          staffs[i].position.y -= dt * 16;
           staffDummy.position.copy(staffs[i].position);
           staffDummy.rotation.copy(staffs[i].rotation);
-          staffDummy.scale.setScalar(staffs[i].scale);
+          staffDummy.scale.set(1.25, staffs[i].scale, 1.25);
           staffDummy.updateMatrix();
           staffMesh.setMatrixAt(staffN++, staffDummy.matrix);
         }
         staffMesh.count = staffN;
         staffMesh.instanceMatrix.needsUpdate = true;
-        if (bombT <= 0) { bombRing.visible = false; staffMesh.count = 0; }
+        if (bombT <= 0) { bombRing.visible = false; bombInk.visible = false; staffMesh.count = 0; }
       }
       if (beamT > 0) { beamT -= dt; if (beamT <= 0) beam.visible = false; }
     },
@@ -360,7 +423,7 @@ export function createVfx(scene, fx) {
       for (const b of pBullets) b.alive = false;
       for (const s of sparks) s.alive = false;
       sparkMesh.count = 0;
-      chargeAura.visible = slash.visible = bombRing.visible = beam.visible = tele.visible = false;
+      chargeAura.visible = chargePts.visible = slash.visible = bombRing.visible = bombInk.visible = beam.visible = tele.visible = false;
       for (const s of staffs) s.visible = false;
       staffMesh.count = 0;
       core.visible = ring.visible = false;

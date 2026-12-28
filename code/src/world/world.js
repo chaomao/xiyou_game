@@ -89,8 +89,9 @@ function cloudMat(tint, dens) {
     glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: { ...U, uTint: f(new THREE.Color(tint)), uDens: f(dens), uOct: f(4) },
     vertexShader: COMMON + /* glsl */ `
-      out vec3 vP; out vec3 vN;
+      out vec3 vP; out vec3 vN; out vec3 vLocal;
       void main(){
+        vLocal = position;
         #ifdef USE_INSTANCING
           vec4 wp = instanceMatrix * vec4(position,1.);
           vP=(modelMatrix*wp).xyz; vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
@@ -100,7 +101,7 @@ function cloudMat(tint, dens) {
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
       }`,
     fragmentShader: COMMON + /* glsl */ `
-      in vec3 vP; in vec3 vN; out vec4 fragColor; uniform vec3 uTint; uniform float uDens; uniform float uOct;
+      in vec3 vP; in vec3 vN; in vec3 vLocal; out vec4 fragColor; uniform vec3 uTint; uniform float uDens; uniform float uOct;
       float fbmQ(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ if(float(i)>=uOct) break; s+=a*vnoise(p); p=p*2.11+9.7; a*=.5; } return s; }
       void main(){
         vec3 V = normalize(uCam-vP);
@@ -111,7 +112,12 @@ function cloudMat(tint, dens) {
         float thickness = mix(0.18, 1.0, pow(nd, 1.35));
         float shape = thickness * smoothstep(0.16, 0.74, nEdge * 0.62 + n * 0.38);
         float d = smoothstep(0.22, 0.78, n) * shape * (0.55 + 0.45 * nEdge);
-        d *= smoothstep(0.02, 0.38, nd);
+        d *= smoothstep(0.00, 0.52, nd);
+        float rad = length(vLocal);
+        d *= 1.0 - smoothstep(0.48, 1.28, rad);
+        d *= smoothstep(0.0, 0.18, nd);
+        d *= smoothstep(0.0, 0.42, nd);
+        d *= smoothstep(0.0, 0.28, nd);
         float dl = fbmQ(q + uKeyDir * 0.12);
         float lightTerm = sat(d - dl + 0.54);
         float g = 0.55; float g2 = g * g;
@@ -218,17 +224,17 @@ export function createWorld(scene) {
   lava.position.set(0, -28, -700);
   group.add(lava);
 
-  const rock = pbr({ alb: '#4A3228', metal: 0.04, rough: 0.82, bump: 0.26, rim: 1.05, paint: 4, emi: '#6a1c0a', emiK: 0.16 });
-  const rockFar = pbr({ alb: '#2C1C1E', metal: 0.02, rough: 0.88, bump: 0.16, rim: 0.82, paint: 4, emi: '#3a1008', emiK: 0.08 });
-  const stone = pbr({ alb: '#5A4034', metal: 0.08, rough: 0.70, bump: 0.24, rim: 0.82, paint: 4, emi: '#4a1808', emiK: 0.08 });
+  const rock = pbr({ alb: '#A86A4C', metal: 0.04, rough: 0.70, bump: 0.20, rim: 1.12, paint: 4, emi: '#c04814', emiK: 0.36 });
+  const rockFar = pbr({ alb: '#7A5248', metal: 0.02, rough: 0.76, bump: 0.14, rim: 0.92, paint: 4, emi: '#8a2c12', emiK: 0.26 });
+  const stone = pbr({ alb: '#B07A58', metal: 0.08, rough: 0.58, bump: 0.18, rim: 0.98, paint: 4, emi: '#a03812', emiK: 0.30 });
   const bronze = pbr({ alb: '#8A6230', metal: 0.86, rough: 0.30, bump: 0.12, rim: 0.82, paint: 5, emi: '#3a1808', emiK: 0.12 });
-  const cliff = pbr({ alb: '#4A3028', metal: 0.04, rough: 0.82, bump: 0.30, rim: 1.05, paint: 4, emi: '#6a220c', emiK: 0.18 });
+  const cliff = pbr({ alb: '#A8684C', metal: 0.04, rough: 0.70, bump: 0.20, rim: 1.12, paint: 4, emi: '#c04014', emiK: 0.38 });
 
   const peaks = [];
   const nearBuf = new MeshBuf();
   const farBuf = new MeshBuf();
   const addRidge = (x, y, z, w, h, d, seed, far = false) => {
-    const geo = ridgeGeometry(w, h, d, seed, far ? 36 : 56);
+    const geo = ridgeGeometry(w, h, d, seed, far ? 16 : 22);
     (far ? farBuf : nearBuf).addGeo(geo, x, y, z);
     peaks.push({ x, y, z });
     return geo;
@@ -293,8 +299,8 @@ export function createWorld(scene) {
   group.add(new THREE.Mesh(chains.build(), chainM));
 
   const ding = new THREE.Mesh(dingMesh(), bronze);
-  ding.position.set(0, 2, -1220);
-  ding.scale.setScalar(3.4);
+  ding.position.set(0, -18, -2480);
+  ding.scale.setScalar(1.4);
   group.add(ding);
 
   const vortex = new THREE.Mesh(new THREE.TorusGeometry(10, 1.4, 10, 36), glow({ col: '#ff6a22', k: 2.4, soft: 1.1 }));
@@ -327,7 +333,7 @@ export function createWorld(scene) {
 
   const puffGeo = cloudClusterGeometry(3.7);
   const puffMat = cloudMat('#e08a48', 1.22);
-  const puffN = 72;
+  const puffN = 32;
   const puffs = new THREE.InstancedMesh(puffGeo, puffMat, puffN);
   puffs.frustumCulled = false;
   puffs.renderOrder = 10;
@@ -335,7 +341,7 @@ export function createWorld(scene) {
   const puffState = [];
   for (let i = 0; i < puffN; i++) {
     const side = Math.random() < 0.5 ? -1 : 1;
-    const s = { x: side * (22 + Math.random() * 52), y: Math.random() < 0.55 ? -8 + Math.random() * 12 : 18 + Math.random() * 18, z: 30 - Math.random() * 1400, r: 14 + Math.random() * 20, p: Math.random() * 6.28 };
+    const s = { x: side * (36 + Math.random() * 48), y: Math.random() < 0.55 ? -8 + Math.random() * 12 : 18 + Math.random() * 18, z: 30 - Math.random() * 1400, r: 12 + Math.random() * 16, p: Math.random() * 6.28 };
     puffState.push(s);
     dummy.position.set(s.x, s.y, s.z);
     dummy.scale.set(s.r * 0.96, s.r * 0.62, s.r * 0.96);
@@ -415,7 +421,7 @@ export function createWorld(scene) {
     },
     setQuality(q) {
       const low = q === 'low';
-      puffs.count = low ? 40 : 72;
+      puffs.count = low ? 20 : 32;
       embers.geometry.setDrawRange(0, low ? 90 : 180);
       puffMat.uniforms.uOct.value = low ? 3 : 4;
       seaMat.uniforms.uOct.value = low ? 3 : 4;

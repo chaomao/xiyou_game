@@ -49,7 +49,8 @@ export function createCameraRig(cam) {
       desired.y = THREE.MathUtils.clamp(desired.y, phase === 3 ? -48 : -42, 48);
       const dist = desired.distanceTo(P.pos);
       if (dist < 4.5) desired.sub(P.pos).setLength(4.5).add(P.pos);
-      if (dist > 28 && phase !== 3) desired.sub(P.pos).setLength(28).add(P.pos);
+      const maxDist = phase && phase < 3 ? 48 : 28;
+      if (dist > maxDist && phase !== 3) desired.sub(P.pos).setLength(maxDist).add(P.pos);
       const lambda = spec.posLambda || 8;
       if (cam.position.distanceTo(desired) > 22) cam.position.copy(desired);
       else {
@@ -58,7 +59,7 @@ export function createCameraRig(cam) {
         cam.position.z = damp(cam.position.z, desired.z, lambda, dt);
       }
 
-      if (phase === 3 && state.bossPos) look.copy(state.bossPos).add(new THREE.Vector3(0, 17.4, 19.2));
+      if (phase === 3 && state.bossPos) look.copy(state.bossPos).add(new THREE.Vector3(0, 12.4, 6.5)).lerp(P.pos, 0.18);
       else if (phase && state.bossPos) look.copy(P.pos).lerp(bossLook.copy(state.bossPos).add(new THREE.Vector3(0, 12.6, 3.4)), 1 - CAMERA_STATES.bossP1P2.lookHero).addScaledVector(dir, 2);
       else if (focus) look.copy(P.pos).addScaledVector(dir, CAMERA_STATES.focus.leadAim);
       else {

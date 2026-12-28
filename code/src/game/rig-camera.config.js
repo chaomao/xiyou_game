@@ -24,8 +24,8 @@ export const CAMERA_STATES = {
   charge: { fov: 54, enterFrames: 12, exitFrames: 10 },
   melee: { offset: [0.4, 2.4, 8.6], lead: 5, fov: 60, posLambda: 14, fovLambda: 10 },
   bomb: { pullback: { wukong: 1.15, bajie: 1.12, wujing: 1.12, longma: 1.12 }, fov: 68, orbitDeg: 40 },
-  bossP1P2: { offset: [8.8, 4.8, 17.8], fov: 48, posLambda: 6, lookHero: 0.08, lookBoss: 0.92 },
-  bossP3: { offset: [16.5, 8.4, 54.0], fov: 44, orbitDegPerSec: 4, posLambda: 4 },
+  bossP1P2: { offset: [7.2, 5.6, 33.5], fov: 52, posLambda: 6, lookHero: 0.52, lookBoss: 0.48 },
+  bossP3: { offset: [10.0, 8.0, 48.0], fov: 50, orbitDegPerSec: 4, posLambda: 4 },
 };
 
 export const TRAUMA = {

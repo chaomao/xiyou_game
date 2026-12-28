@@ -18,7 +18,7 @@ export function createPlay(W) {
     lives: 3, power: 1, bombs: 3, score: 0, rank: 1, combo: 0, comboT: 0, comboMax: 0, comboMulMax: 1, graze: 0, armor: 0,
     chargeMeter: 0, noHit: true, usedBomb: false, bossT0: 0, focus: false,
     charge: 0, charging: false, fireCd: 0, meleeCd: 0, dodgeCd: 0, dodgeT: 0, inv: 0,
-    stun: 0, hit: 0, alive: true, hero: 'wukong', god: false,
+    stun: 0, hit: 0, alive: true, hero: 'wukong', god: false, qaHold: false,
     shield: 0, bajieGuard: 0,
   };
 
@@ -122,7 +122,7 @@ export function createPlay(W) {
   function startBoss() {
     bossOn = true;
     boss = buildBoss();
-    boss.position.set(0, 8, P.pos.z - 48);
+    boss.position.set(0, 8, P.pos.z - 56);
     W.scene.add(boss);
     const max = BOSS_HP.total;
     boss.userData.hp = max; boss.userData.maxHp = max; boss.userData.phase = 1;
@@ -542,7 +542,7 @@ export function createPlay(W) {
       P.hero = heroId; P.pos.set(0, 16, 30); P.vel.set(0, 0, -18); P.yaw = 0; P.pit = 0;
       P.lives = 3; P.power = 1; P.bombs = 3; P.score = 0; P.rank = 1; P.combo = 0; P.comboMax = 0; P.comboMulMax = 1; P.graze = 0; P.armor = 0;
       P.charge = 0; P.chargeMeter = 0; P.alive = true; P.inv = 1; P.stun = 0; P.god = false;
-      P.noHit = true; P.usedBomb = false; P.bossT0 = 0; P.focus = false; P.settled = false; P.bajieGuard = 0; P.qaChargeHold = false;
+      P.noHit = true; P.usedBomb = false; P.bossT0 = 0; P.focus = false; P.settled = false; P.bajieGuard = 0; P.qaChargeHold = false; P.qaHold = false;
       stageT = 0; spawnI = 0; bossOn = false; victory = false; slow = 1; phaseLock = 0; bombClearT = 0; bombSlowT = 0;
       W.hitstop = 0; W.hitFoe = null; W.audio.reset?.();
       fired.clear();
@@ -584,17 +584,23 @@ export function createPlay(W) {
     qaBomb() {
       api.qaCombat();
       doBomb();
+      bombClearT = 0;
+      for (let i = 0; i < 48; i++) {
+        const kind = i % 7 === 0 ? 'cyan' : i % 5 === 0 ? 'boss' : i % 3 === 0 ? 'purple' : 'red';
+        W.vfx.spawnEnemy(V((Math.random() - 0.5) * 22, 12 + Math.random() * 10, P.pos.z - 18 - Math.random() * 22), V((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, 4), kind);
+      }
     },
     triggerBomb() { doBomb(); },
     qaBoss(phase = 1) {
       api.start(P.hero);
       P.power = 4; rebuildFamiliars(); P.god = true;
-      P.pos.set(0, phase >= 3 ? 14 : 16, -1100); P.inv = 0;
+      P.pos.set(0, phase >= 3 ? 14 : 16, -1100); P.inv = 0; P.vel.set(0, 0, 0); P.qaHold = true;
       startBoss();
       if (phase >= 2) { boss.userData.hp = boss.userData.maxHp * 0.6; setPhase(2); phaseLock = 0; W.audio.setMusicState('BOSS_P2', true); }
       if (phase >= 3) { boss.userData.hp = boss.userData.maxHp * 0.22; setPhase(3); phaseLock = 0; W.audio.setMusicState('BOSS_P3', true); }
       if (phase === 1) { phaseLock = 0; W.audio.setMusicState('BOSS_P1', true); }
       fight?.reset(phase);
+      boss.position.set(0, phase === 3 ? 6.2 : 9.2, P.pos.z - (phase === 3 ? 64 : 56));
     },
     update(dt, I) {
       if (!P.alive) return;
@@ -635,7 +641,7 @@ export function createPlay(W) {
         .add(V(0, (I.up || 0) * spd * 0.55, 0));
       if (!released && I.fwd < 0) want.addScaledVector(dir, I.fwd * spd * 0.4);
       const dampK = P.hero === 'wujing' ? 18 : 14;
-      if (!frozen) dampV(P.vel, want, released ? 26 : dampK, dt);
+      if (!frozen && !P.qaHold) dampV(P.vel, want, released ? 26 : dampK, dt);
       P.cruise = cruise;
       if ((I.dodge || (!frozen && inputBuf.dodge > 0)) && P.dodgeCd <= 0 && P.stun <= 0 && !frozen) {
         P.dodgeCd = DODGE_ROLL.cdSec; P.dodgeT = DODGE_ROLL.visualSec; P.inv = Math.max(P.inv, DODGE_ROLL.invulnSec);
@@ -645,10 +651,10 @@ export function createPlay(W) {
         W.audio.emit('SFX_DODGE');
       }
       if (P.dodgeT > 0) P.dodgeT -= rawDt;
-      if (!frozen) P.pos.addScaledVector(P.vel, dt);
+      if (!frozen && !P.qaHold) P.pos.addScaledVector(P.vel, dt);
       P.pos.x = clamp(P.pos.x, -54, 54);
       P.pos.y = clamp(P.pos.y, -14, 46);
-      if (!frozen) P.pos.z -= 6 * dt; // corridor drift
+      if (!frozen && !P.qaHold) P.pos.z -= 6 * dt; // corridor drift
       P.bank = damp(P.bank, -I.side * 0.35, 6, dt);
 
       // fire / charge. 顿帧冻结攻方，但输入继续采样进缓冲。保险无敌按真实时间走。
@@ -800,8 +806,8 @@ export function createPlay(W) {
 
       if (bossOn && boss) {
         phaseLock = Math.max(0, phaseLock - (frozen ? 0 : dt));
-        if (!fight?.charging) boss.position.z = damp(boss.position.z, P.pos.z - (boss.userData.phase === 3 ? 64 : 26), 1.2, frozen ? 0 : (bombSlow ? rawDt * 0.25 : dt));
-        if (!fight?.charging) boss.position.y = (boss.userData.phase === 3 ? 1.4 : 3.4) + Math.sin(stageT * 0.7) * 0.7;
+        if (!fight?.charging) boss.position.z = damp(boss.position.z, P.pos.z - (boss.userData.phase === 3 ? 64 : 56), 1.2, frozen ? 0 : (bombSlow ? rawDt * 0.25 : dt));
+        if (!fight?.charging) boss.position.y = (boss.userData.phase === 3 ? 6.2 : 9.2) + Math.sin(stageT * 0.7) * 0.55;
         boss.rotation.y = Math.atan2(P.pos.x - boss.position.x, P.pos.z - boss.position.z);
         setFoeHit(boss, Math.max(0, (boss.userData.hit || 0) - dt));
         if (boss.userData.phase === 3 && boss.userData.white?.userData?.pbr?.uCrackK) {

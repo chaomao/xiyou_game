@@ -133,7 +133,7 @@ async function main() {
   function buildShow() {
     clearShow();
     showcase = createHero(HEROES[selectI].id);
-    const showScale = selectI === 1 ? 1.16 : 1.26;
+    const showScale = selectI === 1 ? 1.18 : 1.28;
     const spineY = selectI === 1 ? -0.50 : selectI === 2 ? -0.48 : selectI === 3 ? -0.44 : -0.42;
     // 云座相对 HeroRoot 约在 y=-1.02，抬到法阵顶面之上。
     showcase.position.set(1.15, 0.24 + 1.02 * showScale, 0);
@@ -260,18 +260,18 @@ async function main() {
       }
       pedestal.userData.runes.rotation.y = t * 6 * Math.PI / 180;
       pedestal.userData.outer.rotation.z = -t * 3 * Math.PI / 180;
-      cam.position.set(0, 1.35, 5.2);
-      cam.lookAt(0, 1.05, 0);
-      cam.fov = 42;
+      cam.position.set(0.15, 1.42, 6.15);
+      cam.lookAt(0.55, 1.18, 0);
+      cam.fov = 40;
       world.update(dt * 0.35, t, new THREE.Vector3(0, 8, -20));
       U.uKeyDir.value.set(-0.62, 0.70, 0.36).normalize();
-      U.uKeyCol.value.set(1.18, 0.92, 0.68);
+      U.uKeyCol.value.set(0.92, 0.74, 0.56);
       U.uAmbSky.value.set(0.07, 0.045, 0.09);
-      U.uAmbGnd.value.set(0.10, 0.040, 0.024);
+      U.uAmbGnd.value.set(0.24, 0.11, 0.05);
       U.uRimCol.value.set(0.55, 0.92, 1.35);
       const id = HEROES[selectI].id;
       E.setLights([
-        { pos: new THREE.Vector3(-2.8, 4.4, 4.2), color: { x: 1.55, y: 1.18, z: 0.78 }, radius: 12 },
+        { pos: new THREE.Vector3(-2.8, 4.4, 4.2), color: { x: 1.05, y: 0.82, z: 0.58 }, radius: 12 },
         { pos: new THREE.Vector3(3.8, 2.8, -1.8), color: rim[id], radius: 11 },
         { pos: new THREE.Vector3(1.15, 0.15, 1.4), color: { x: 0.72, y: 0.28, z: 0.10 }, radius: 4.6 },
       ]);
@@ -308,6 +308,7 @@ async function main() {
       const boost = input.dodge ? 1 : 0;
       E.grade.uRadial.value = E.radialOn === false ? 0 : damp(E.grade.uRadial.value, boost * 0.8 + (play.victory ? 0.4 : 0), 6, dt);
       E.grade.uHitFlash.value.w = Math.max(0, E.grade.uHitFlash.value.w - dt * 1.8);
+      E.grade.uBombGlow.value = damp(E.grade.uBombGlow.value, (W.bombCam || 0) > 0 ? 0.58 : 0, 8, dt);
       world.update(dt, t, P.pos);
       vfx.update(dt, t, P.pos, cam, { enemy: frozen ? 0.15 : (play.slow < 0.99 ? play.slow : 1), player: frozen ? 0 : 1 });
       const proj = P.pos.clone().project(cam);
@@ -325,12 +326,13 @@ async function main() {
       U.uKeyDir.value.set(-0.46, 0.70, 0.52).normalize();
       U.uKeyCol.value.set(1.28, 0.98, 0.72);
       U.uAmbSky.value.set(0.12, 0.07, 0.11);
-      U.uAmbGnd.value.set(0.14, 0.055, 0.028);
+      U.uAmbGnd.value.set(0.28, 0.12, 0.05);
       U.uRimCol.value.set(1.35, 0.78, 0.36);
       E.setLights([
         { pos: P.pos.clone().add(new THREE.Vector3(-1.8, 2.6, 2.4)), color: { x: 1.72, y: 1.28, z: 0.78 }, radius: 14 },
         { pos: P.pos.clone().add(new THREE.Vector3(2.2, 0.8, -1.6)), color: { x: 0.48, y: 0.86, z: 1.22 }, radius: 11 },
-        play.boss ? { pos: play.boss.position.clone().add(new THREE.Vector3(0, 12, 18)), color: { x: 2.85, y: 1.72, z: 0.72 }, radius: 56 } : { pos: P.pos.clone().add(new THREE.Vector3(0, -6, 0)), color: { x: 1.35, y: 0.42, z: 0.12 }, radius: 16 },
+        play.boss ? { pos: play.boss.position.clone().add(new THREE.Vector3(0, 12, 18)), color: play.boss.userData.phase === 3 ? { x: 1.35, y: 1.32, z: 1.22 } : { x: 1.55, y: 1.05, z: 0.48 }, radius: 48 } : { pos: P.pos.clone().add(new THREE.Vector3(0, -6, 0)), color: { x: 1.55, y: 0.52, z: 0.14 }, radius: 18 },
+        { pos: P.pos.clone().add(new THREE.Vector3(0, -10, -4)), color: { x: 1.85, y: 0.62, z: 0.16 }, radius: 28 },
       ].filter(Boolean));
       if (!P.alive) {
         ui.end(false, play.stats());

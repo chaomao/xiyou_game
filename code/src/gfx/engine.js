@@ -10,7 +10,7 @@ export const U = {
   uKeyDir: f(new V3(0.35, 0.62, 0.28).normalize()),
   uKeyCol: f(new V3(1.55, 0.92, 0.42)),
   uAmbSky: f(new V3(0.22, 0.10, 0.16)),
-  uAmbGnd: f(new V3(0.10, 0.035, 0.025)),
+  uAmbGnd: f(new V3(0.28, 0.10, 0.04)),
   uFogCol: f(new V3(0.141, 0.075, 0.125)),
   uRimCol: f(new V3(1.25, 0.55, 0.22)),
   uFog: f(new THREE.Vector4(0.0065, 0.035, -10, 0)),
@@ -189,7 +189,7 @@ export class Engine {
     this.quality = 'high';
     this.grade = {
       uExp: f(1.08), uSat: f(1.14), uCon: f(1.16), uVig: f(0.38),
-      uBloomK: f(0.52), uBloomT: f(0.85), uRadial: f(0), uFade: f(0),
+      uBloomK: f(0.34), uBloomT: f(0.92), uRadial: f(0), uFade: f(0), uBombGlow: f(0),
       uHitFlash: f(new THREE.Vector4(1, 0.7, 0.3, 0)),
     };
     this.shSize = 1536;
@@ -229,7 +229,7 @@ export class Engine {
         fragColor = vec4(s,1.);
       }`, { tC: T(), uDir: f(new THREE.Vector2()) });
     this.mOut = fs(/* glsl */ `
-      uniform sampler2D tC, tB; uniform float uExp,uSat,uCon,uVig,uBloomK,uRadial,uFade;
+      uniform sampler2D tC, tB; uniform float uExp,uSat,uCon,uVig,uBloomK,uRadial,uFade,uBombGlow;
       uniform vec4 uHitFlash; layout(location=0) out vec4 fragColor;
       vec3 aces(vec3 x){
         const float a=2.51,b=.03,c=2.43,d=.59,e=.14;
@@ -256,6 +256,8 @@ export class Engine {
         float inkNoise = fbm(vec3(uv * 3.0, 0.2)) * 0.12;
         vig = smoothstep(0.0, 1.0, vig + inkNoise * vig);
         c = mix(c, vec3(0.071, 0.043, 0.094), vig * uVig);
+        float bombEdge = smoothstep(0.28, 0.82, length(d * vec2(1.05, 1.18)));
+        c += vec3(1.12, 0.70, 0.22) * bombEdge * uBombGlow * 0.42;
         c = aces(c);
         float l = lum(c);
         c = mix(vec3(l), c, uSat);

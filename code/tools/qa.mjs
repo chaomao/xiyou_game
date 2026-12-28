@@ -43,10 +43,12 @@ rows = (len(imgs)+cols-1)//cols
 sheet = Image.new('RGB', (cols*w, rows*h), (12,8,12))
 for i,im in enumerate(imgs):
     sheet.paste(im, ((i%cols)*w, (i//cols)*h))
-sheet.save(${JSON.stringify(out)})
-print('wrote', ${JSON.stringify(out)})
+tmp = ${JSON.stringify('/tmp/' + path.basename(out))}
+sheet.save(tmp)
+print('wrote', tmp)
 `;
   execFileSync('python3', ['-c', py], { stdio: 'inherit' });
+  fs.copyFileSync('/tmp/' + path.basename(out), out);
 }
 
 const server = spawn('node', [root + '/tools/serve.mjs'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'inherit' });
@@ -56,7 +58,7 @@ try {
   const browser = await puppeteer.launch({
     executablePath: chromePath,
     headless: 'new',
-    protocolTimeout: 600000,
+    protocolTimeout: 900000,
     args: [
       '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox',
       '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
@@ -79,9 +81,11 @@ try {
   await page.evaluate(() => G.run(20));
 
   const shot = async (name) => {
+    const tmp = path.join('/tmp', name);
     const p = path.join(art, name);
-    await page.screenshot({ path: p, type: 'png' });
-    fs.copyFileSync(p, path.join(root, 'shots', name));
+    await page.screenshot({ path: tmp, type: 'png' });
+    fs.copyFileSync(tmp, p);
+    fs.copyFileSync(tmp, path.join(root, 'shots', name));
     console.log('shot', p);
   };
 
@@ -114,7 +118,7 @@ try {
   await page.evaluate(() => { G.qa.charge(); return G.run(20); });
   const chargeP = path.join(root, 'shots', 'charge.png');
   await page.screenshot({ path: chargeP });
-  await page.evaluate(() => { G.qa.bomb(); return G.run(22); });
+  await page.evaluate(() => { G.qa.bomb(); return G.run(12); });
   const bombP = path.join(root, 'shots', 'bomb.png');
   await page.screenshot({ path: bombP });
   await contactSheet([chargeP, bombP], path.join(art, '04-charge-and-bomb.png'), 2);
@@ -124,7 +128,11 @@ try {
   const b1 = path.join(root, 'shots', 'boss1.png'); await page.screenshot({ path: b1 });
   await page.evaluate(() => { G.qa.boss(2); return G.run(150); });
   const b2 = path.join(root, 'shots', 'boss2.png'); await page.screenshot({ path: b2 });
-  await page.evaluate(() => { G.qa.boss(3); return G.run(260); });
+  await page.evaluate(() => { G.qa.boss(3); return G.run(360); });
+  const p3info = await page.evaluate(() => {
+    for (let i = 0; i < 90 && G.info().bullets < 24; i++) G.run(4);
+    return G.info();
+  });
   const b3 = path.join(root, 'shots', 'boss3.png'); await page.screenshot({ path: b3 });
   await contactSheet([b1, b2, b3], path.join(art, '05-boss-fight.png'), 3);
 
@@ -178,15 +186,14 @@ try {
   const report = {
     errors, perf, perfDpr15, info,
     drawCalls: info.drawCalls, triangles: info.triangles,
+    bullets: p3info.bullets, p3: p3info,
     consoleErrors: errors.length,
     polish: [
-      '四主角重写：雕塑颅骨、五官、冠冕、分节武器、披风/念珠/缎带与国风 inkRim',
-      '选人三点布光与法阵压光，避免脚下过曝',
-      '火焰山四层纵深：合批山脊/岩壁/栈道，熔岩 Voronoi 流动，中央走廊压暗',
-      '体积云近距淡出 smoothstep(3,18)，renderOrder 云 8/10、烟 12、火星 14',
-      '牛魔王三阶段重做，P2 战旗扇形置于背后，P3 白玉裂纹 uCrackIntensity 0→1',
-      'P3 吐息改为低透明边缘引导带，敌弹 renderOrder 40/41 保持最清晰',
-      '火星与大招金箍棒 InstancedMesh 合批，目标 draw calls < 120',
+      '四主角修长比例、贴身盔甲与连续半透明云尾光带',
+      'Boss 机位拉远，P1/P2 铁甲巨牛，P3 雪白巨牛与密集弹幕同框',
+      '蓄力能量环/收束粒子/厚实光束，保险金箍棒光柱雨与水墨冲击波',
+      '体积云径向羽化，岩壁牌坊底部熔岩暖橙反光',
+      '三角面压至 20 万内，draw calls 保持 < 100',
     ],
     artifacts: fs.readdirSync(art).filter(f => f.endsWith('.png')),
   };

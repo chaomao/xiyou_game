@@ -53,6 +53,8 @@ export function createFoeBatch(scene) {
       const mesh = new THREE.InstancedMesh(geo, part.mat, n);
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      mesh.visible = false;
       for (let i = 0; i < n; i++) mesh.setMatrixAt(i, hidden);
       scene.add(mesh);
       return mesh;
@@ -83,6 +85,7 @@ export function createFoeBatch(scene) {
   function sync() {
     for (const kind of Object.keys(kinds)) {
       const pack = kinds[kind];
+      let live = 0;
       for (let i = 0; i < pack.slots.length; i++) {
         const f = pack.slots[i];
         if (!f) continue;
@@ -95,19 +98,18 @@ export function createFoeBatch(scene) {
         const hit = f.hit || 0;
         const diss = f.dissolve || 0;
         for (const mesh of pack.meshes) {
-          mesh.setMatrixAt(i, dummy.matrix);
+          mesh.setMatrixAt(live, dummy.matrix);
           const h = mesh.geometry.getAttribute('iHit');
           const d = mesh.geometry.getAttribute('iDiss');
-          if (h) { h.setX(i, hit); h.needsUpdate = true; }
-          if (d) { d.setX(i, diss); d.needsUpdate = true; }
+          if (h) { h.setX(live, hit); h.needsUpdate = true; }
+          if (d) { d.setX(live, diss); d.needsUpdate = true; }
         }
+        live++;
       }
-      let live = 0;
-      for (let i = 0; i < pack.slots.length; i++) if (pack.slots[i]) live++;
       for (const mesh of pack.meshes) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.visible = live > 0;
-        mesh.count = live > 0 ? pack.slots.length : 0;
+        mesh.count = live;
       }
     }
   }
@@ -119,6 +121,8 @@ export function createFoeBatch(scene) {
       for (const mesh of pack.meshes) {
         for (let i = 0; i < pack.slots.length; i++) mesh.setMatrixAt(i, hidden);
         mesh.instanceMatrix.needsUpdate = true;
+        mesh.count = 0;
+        mesh.visible = false;
       }
     }
   }
