@@ -3,7 +3,7 @@ import { COMMON } from '../gfx/glsl.js';
 import { U, pbr, glow } from '../gfx/engine.js';
 import {
   MeshBuf, capeGeometry, ribbonGeometry,   plumeGeometry, skullGeometry, sculptSkull,
-  antlerGeometry, hairLock, pigEarGeometry, bladeGeometry, crescentGeometry,
+  hairLock, pigEarGeometry, bladeGeometry, crescentGeometry,
   limbGeometry, plateGeometry, featherChainGeometry, cloudLobeGeometry,
   torsoGeometry, bootGeometry, humanoidTorso, prepareSmooth, mergeIndexed,
   cloudRibbonGeometry,
@@ -305,6 +305,35 @@ function phoenixWing(side) {
   return new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 2 });
 }
 
+function dragonHornGeometry(side) {
+  const b = new MeshBuf();
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const bend = Math.sin(t * Math.PI);
+    pts.push(new THREE.Vector3(
+      side * (0.012 + t * 0.055 + bend * 0.062),
+      t * 0.22 - t * t * 0.03 + bend * 0.02,
+      0.01 - t * 0.09 - bend * 0.025,
+    ));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  b.addGeo(new THREE.TubeGeometry(curve, 20, 0.012, 7, false));
+  const forks = [
+    [0.38, side * 0.046, 0.062, -0.012],
+    [0.62, side * 0.038, 0.074, 0.016],
+    [0.84, side * 0.022, 0.058, -0.028],
+  ];
+  const c = new THREE.Vector3();
+  for (const [t, dx, dy, dz] of forks) {
+    curve.getPoint(t, c);
+    const tip = c.clone().add(new THREE.Vector3(dx, dy, dz));
+    const mid = c.clone().lerp(tip, 0.55).add(new THREE.Vector3(side * 0.008, 0.012, 0));
+    b.addGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([c.clone(), mid, tip]), 8, 0.0065, 6, false));
+  }
+  return b.build();
+}
+
 function plates(buf, y, r, n, h, w) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
@@ -315,15 +344,15 @@ function plates(buf, y, r, n, h, w) {
 function buildWukong() {
   const g = new THREE.Group();
   const id = 'wukong';
-  const gold = hm(id, { alb: '#C4923A', metal: 0.72, rough: 0.34, bump: 0.08, rim: 1.05, paint: 5, emi: '#3a2006', emiK: 0.01 });
-  const goldHi = hm(id, { alb: '#D4B05A', metal: 0.74, rough: 0.30, bump: 0.05, rim: 0.98, paint: 5, emi: '#4a2806', emiK: 0.012 });
+  const gold = hm(id, { alb: '#C4923A', metal: 0.78, rough: 0.30, bump: 0.08, rim: 0.62, paint: 5, emi: '#3a2006', emiK: 0.004 });
+  const goldHi = hm(id, { alb: '#D4B05A', metal: 0.80, rough: 0.26, bump: 0.05, rim: 0.58, paint: 5, emi: '#4a2806', emiK: 0.004 });
   const staffM = hm(id, { alb: '#D8A848', metal: 0.94, rough: 0.18, bump: 0.04, rim: 1.02, paint: 5, emi: '#4a2806', emiK: 0.02 });
-  const purple = hm(id, { alb: '#6B3A8C', metal: 0.42, rough: 0.30, bump: 0.06, rim: 0.82, emi: '#3a1848', emiK: 0.12 });
+  const purple = hm(id, { alb: '#6B3A8C', metal: 0.42, rough: 0.30, bump: 0.06, rim: 0.82, emi: '#3a1848', emiK: 0.03 });
   const black = hm(id, { alb: '#6A221C', metal: 0.08, rough: 0.52, bump: 0.10, rim: 0.78, paint: 2 });
   const fur = hm(id, { alb: '#C4843A', metal: 0.04, rough: 0.48, bump: 0.12, rim: 0.92, sheen: 0.28, wrap: 0.36 });
   const muzzle = hm(id, { alb: '#F3D2B0', metal: 0.02, rough: 0.36, bump: 0.03, rim: 0.68, wrap: 0.42 });
   const skin = hm(id, { alb: '#F2CBA6', metal: 0.02, rough: 0.38, bump: 0.03, rim: 0.72, wrap: 0.44 });
-  const eye = hm(id, { alb: '#FFE066', metal: 0.04, rough: 0.10, emi: '#FFE066', emiK: 1.85, rim: 0.10, bump: 0 });
+  const eye = hm(id, { alb: '#FFE066', metal: 0.04, rough: 0.10, emi: '#FFE066', emiK: 0.42, rim: 0.10, bump: 0 });
   const white = hm(id, { alb: '#F3E6D4', rough: 0.28, bump: 0, rim: 0.22 });
   const plume = featherMat('#C4283A', '#6a1420');
   const tip = featherMat('#F0C45A', '#a86a18');
@@ -337,8 +366,8 @@ function buildWukong() {
   const body = new MeshBuf();
   body.addGeo(humanoidTorso(0.148, 0.108, 0.122, 0.82, 0.70), 0, 0.70, 0);
   body.sphere(0.108, 0, 1.40, 0.02, 24, 16, 1.28, 0.52, 0.72);
-  body.addGeo(limbGeometry(0.052, 0.040, 0.40), -0.28, 1.48, 0.02, 2.55, 0.18, 0.72);
-  body.addGeo(limbGeometry(0.052, 0.040, 0.40), 0.28, 1.48, 0.02, 2.35, -0.12, -0.55);
+  body.addGeo(limbGeometry(0.094, 0.070, 0.34), -0.34, 1.44, 0.04, 2.42, 0.14, 0.55);
+  body.addGeo(limbGeometry(0.094, 0.070, 0.34), 0.34, 1.44, 0.04, 2.22, -0.10, -0.42);
   body.sphere(0.048, -0.40, 1.10, 0.16, 12, 8);
   body.sphere(0.048, 0.38, 1.14, 0.18, 12, 8);
   body.addGeo(limbGeometry(0.040, 0.032, 0.34), -0.40, 1.08, 0.16, 1.28, 0.22, 0.28);
@@ -358,18 +387,22 @@ function buildWukong() {
   armor.addGeo(plateGeometry(0.22, 0.32, 0.042, 0.095), 0, 1.26, 0.198);
   armor.addGeo(plateGeometry(0.088, 0.28, 0.032, 0.062), -0.118, 1.22, 0.176, 0, 0.48, 0);
   armor.addGeo(plateGeometry(0.088, 0.28, 0.032, 0.062), 0.118, 1.22, 0.176, 0, -0.48, 0);
-  armor.sphere(0.092, -0.248, 1.50, 0.03, 12, 8, 1.18, 0.72, 0.96);
-  armor.sphere(0.092, 0.248, 1.50, 0.03, 12, 8, 1.18, 0.72, 0.96);
-  armor.sphere(0.058, -0.34, 1.42, 0.10, 12, 8, 1.16, 0.58, 0.86);
-  armor.sphere(0.058, 0.34, 1.42, 0.10, 12, 8, 1.16, 0.58, 0.86);
+  armor.sphere(0.078, -0.28, 1.50, 0.02, 12, 8, 1.15, 0.72, 0.95);
+  armor.sphere(0.078, 0.28, 1.50, 0.02, 12, 8, 1.15, 0.72, 0.95);
+  armor.addGeo(plateGeometry(0.20, 0.15, 0.048, 0.045), -0.36, 1.50, 0.03, 0.18, 0.42, 0.62);
+  armor.addGeo(plateGeometry(0.20, 0.15, 0.048, 0.045), 0.36, 1.50, 0.03, 0.18, -0.42, -0.62);
+  armor.addGeo(plateGeometry(0.16, 0.11, 0.036, 0.03), -0.40, 1.40, 0.08, 0.35, 0.28, 0.40);
+  armor.addGeo(plateGeometry(0.16, 0.11, 0.036, 0.03), 0.40, 1.40, 0.08, 0.35, -0.28, -0.40);
+  armor.torus(0.118, 0.022, 0, 1.56, 0.04, Math.PI / 2, 0, 0);
+  armor.torus(0.136, 0.012, 0, 1.48, 0.06, Math.PI / 2, 0, 0);
   armor.torus(0.188, 0.020, 0, 0.96, 0.02, Math.PI / 2, 0, 0);
   armor.box(0.16, 0.054, 0.032, 0, 1.24, 0.248);
   armor.sphere(0.050, 0, 1.26, 0.266, 12, 8, 1.68, 0.72, 0.52);
   plates(armor, 0.74, 0.178, 10, 0.28, 0.064);
   armor.addGeo(bootGeometry(0.26, 0.054), -0.076, 0.18, 0.05);
   armor.addGeo(bootGeometry(0.26, 0.054), 0.076, 0.18, 0.05);
-  armor.cyl(0.046, 0.050, 0.24, -0.26, 1.24, 0.12, 2.35, 0.12, 0.22, 14);
-  armor.cyl(0.046, 0.050, 0.24, 0.24, 1.28, 0.14, 2.15, -0.10, -0.12, 14);
+  armor.cyl(0.086, 0.094, 0.24, -0.32, 1.20, 0.12, 2.28, 0.10, 0.18, 14);
+  armor.cyl(0.086, 0.094, 0.24, 0.30, 1.24, 0.14, 2.10, -0.08, -0.10, 14);
   add(g, armor.build(), gold);
 
   const skirt = new MeshBuf();
@@ -379,6 +412,11 @@ function buildWukong() {
     skirt.box(0.074, 0.18 + (i % 2) * 0.06, 0.022, Math.sin(a) * 0.25, 0.50, Math.cos(a) * 0.23, 0.22, a, 0);
   }
   add(g, skirt.build(), tiger);
+  add(g, new THREE.CylinderGeometry(0.048, 0.058, 0.17, 16), skin, 0, 1.605, 0.03);
+  const collar = new MeshBuf();
+  collar.torus(0.150, 0.028, 0, 1.485, 0.07, Math.PI / 2, 0, 0);
+  collar.torus(0.128, 0.016, 0, 1.545, 0.05, Math.PI / 2, 0, 0);
+  add(g, collar.build(), tiger);
   const stripe = new MeshBuf();
   for (let i = 0; i < 7; i++) {
     const x = -0.15 + i * 0.05;
@@ -420,7 +458,7 @@ function buildWukong() {
   add(crown, new THREE.TorusGeometry(0.164, 0.020, 8, 28), purple, 0, 1.824, 0.01, Math.PI / 2, 0, 0);
   add(crown, new THREE.TorusGeometry(0.170, 0.010, 8, 28), goldHi, 0, 1.742, 0.01, Math.PI / 2, 0, 0);
   add(crown, new THREE.ConeGeometry(0.022, 0.16, 8), goldHi, 0, 2.10, 0.02);
-  add(crown, new THREE.SphereGeometry(0.034, 12, 8), hm(id, { alb: '#C4283A', rough: 0.32, emi: '#8a1820', emiK: 0.35 }), 0, 1.868, 0.205);
+  add(crown, new THREE.SphereGeometry(0.034, 12, 8), hm(id, { alb: '#C4283A', rough: 0.32, emi: '#8a1820', emiK: 0.06 }), 0, 1.868, 0.205);
   add(crown, new THREE.TorusGeometry(0.152, 0.009, 8, 28), goldHi, 0, 1.756, 0.02, Math.PI / 2, 0, 0);
   add(crown, new THREE.SphereGeometry(0.036, 12, 8), goldHi, 0, 1.894, 0.146, 0, 0, 0, 1.52, 0.72, 0.60);
   const studs = new MeshBuf();
@@ -483,7 +521,7 @@ function buildWukong() {
 function buildBajie() {
   const g = new THREE.Group();
   const id = 'bajie';
-  const iron = hm(id, { alb: '#C4894A', metal: 0.58, rough: 0.36, bump: 0.10, rim: 1.08, paint: 5, emi: '#5a280c', emiK: 0.08 });
+  const iron = hm(id, { alb: '#C4894A', metal: 0.62, rough: 0.34, bump: 0.10, rim: 0.70, paint: 5, emi: '#5a280c', emiK: 0.008 });
   const robe = hm(id, { alb: '#B4332C', metal: 0.04, rough: 0.52, bump: 0.10, rim: 0.78, sheen: 0.46, paint: 2 });
   const gold = hm(id, { alb: '#D4A84A', metal: 0.94, rough: 0.18, bump: 0.05, rim: 0.82, paint: 5 });
   const skin = hm(id, { alb: '#C4846C', metal: 0.02, rough: 0.46, bump: 0.08, rim: 0.62, wrap: 0.34 });
@@ -629,9 +667,9 @@ function buildWujing() {
   const gold = hm(id, { alb: '#D0AE66', metal: 0.88, rough: 0.22, bump: 0.06, rim: 0.74, paint: 5 });
   const skin = hm(id, { alb: '#B08968', metal: 0.02, rough: 0.46, bump: 0.05, rim: 0.62, wrap: 0.40 });
   const hair = hm(id, { alb: '#1A1412', metal: 0.04, rough: 0.60, bump: 0.12, rim: 0.46 });
-  const bone = hm(id, { alb: '#F2E6D0', metal: 0.04, rough: 0.42, bump: 0.12, rim: 0.88, emi: '#3a2a18', emiK: 0.04 });
-  const socket = hm(id, { alb: '#2A1810', metal: 0.02, rough: 0.62, bump: 0, emi: '#1a0c08', emiK: 0.02 });
-  const jade = hm(id, { alb: '#2DD4BF', metal: 0.15, rough: 0.24, emi: '#2DD4BF', emiK: 1.15, bump: 0 });
+  const bone = hm(id, { alb: '#8E7E68', metal: 0.02, rough: 0.82, bump: 0.20, rim: 0.16, emi: '#000000', emiK: 0, gold: 0.02, ink: 0.42 });
+  const socket = hm(id, { alb: '#0A0604', metal: 0.0, rough: 0.92, bump: 0, emi: '#000000', emiK: 0, gold: 0, ink: 0.15, rim: 0.02 });
+  const jade = hm(id, { alb: '#2DD4BF', metal: 0.15, rough: 0.24, emi: '#2DD4BF', emiK: 0.28, bump: 0 });
   const wood = hm(id, { alb: '#2A2420', metal: 0.22, rough: 0.46, bump: 0.08, rim: 0.46 });
   const tassel = hm(id, { alb: '#9E2A2B', metal: 0.04, rough: 0.50, rim: 0.50, sheen: 0.34, side: THREE.DoubleSide });
   const white = hm(id, { alb: '#F0E2D0', rough: 0.28, bump: 0 });
@@ -690,18 +728,17 @@ function buildWujing() {
   add(g, new THREE.SphereGeometry(0.020, 8, 6), gold, 0, 1.828, 0.166);
   add(g, new THREE.TorusGeometry(0.160, 0.008, 6, 24), gold, 0, 1.802, 0.01, Math.PI / 2, 0, 0);
 
-  const skullMesh = skullGeometry(0.132);
+  const skullMesh = skullGeometry(0.090);
   const beads = [];
   for (let i = 0; i < 9; i++) {
     const b = new THREE.Group();
     b.name = 'Bead_' + i;
     b.add(new THREE.Mesh(skullMesh, bone));
     const sockets = new MeshBuf();
-    sockets.sphere(0.042, -0.046, 0.020, 0.108, 10, 8, 1.08, 1.32, 0.62);
-    sockets.sphere(0.042, 0.046, 0.020, 0.108, 10, 8, 1.08, 1.32, 0.62);
-    sockets.sphere(0.018, 0, -0.014, 0.118, 8, 6, 0.72, 1.22, 0.55);
-    sockets.box(0.062, 0.014, 0.016, 0, -0.050, 0.090);
-    for (let k = -2; k <= 2; k++) sockets.box(0.008, 0.022, 0.012, k * 0.014, -0.046, 0.100);
+    sockets.sphere(0.034, -0.032, 0.012, 0.078, 10, 8, 1.08, 1.50, 0.70);
+    sockets.sphere(0.034, 0.032, 0.012, 0.078, 10, 8, 1.08, 1.50, 0.70);
+    sockets.sphere(0.018, 0, -0.008, 0.086, 8, 6, 0.72, 1.60, 0.58);
+    sockets.box(0.046, 0.012, 0.014, 0, -0.034, 0.064);
     b.add(new THREE.Mesh(sockets.build(), socket));
     markKeep(b);
     g.add(b);
@@ -744,13 +781,13 @@ function buildWujing() {
 function buildLongma() {
   const g = new THREE.Group();
   const id = 'longma';
-  const scale = hm(id, { alb: '#3E8EAE', metal: 0.38, rough: 0.34, bump: 0.06, rim: 1.02, paint: 3, sheen: 0.42, emi: '#1a4860', emiK: 0.04 });
+  const scale = hm(id, { alb: '#3E8EAE', metal: 0.42, rough: 0.32, bump: 0.06, rim: 0.68, paint: 3, sheen: 0.42, emi: '#1a4860', emiK: 0.004 });
   const inner = hm(id, { alb: '#24586E', metal: 0.10, rough: 0.42, bump: 0.06, rim: 0.82, sheen: 0.40, paint: 2 });
   const silk = clothMat('#4EC4F0', '#7AD4F5', 0.88);
-  const horn = hm(id, { alb: '#E8F7FF', metal: 0.18, rough: 0.16, emi: '#7ADFFF', emiK: 0.85, bump: 0.04, rim: 1.25 });
+  const horn = hm(id, { alb: '#B7D4E4', metal: 0.46, rough: 0.28, emi: '#6aa8c0', emiK: 0.02, bump: 0.06, rim: 0.48, gold: 0.08 });
   const skin = hm(id, { alb: '#F2DCD0', metal: 0.02, rough: 0.40, bump: 0.03, rim: 0.62, wrap: 0.38 });
   const hair = hm(id, { alb: '#E8F2F8', metal: 0.06, rough: 0.26, bump: 0.08, rim: 1.22, sheen: 0.62, wrap: 0.34, side: THREE.DoubleSide });
-  const blade = hm(id, { alb: '#D7E6F0', metal: 0.82, rough: 0.16, bump: 0.03, rim: 0.92, emi: '#8eb8cc', emiK: 0.06 });
+  const blade = hm(id, { alb: '#9FCBDC', metal: 0.96, rough: 0.14, bump: 0.02, rim: 0.72, emi: '#5a9ab4', emiK: 0.012, gold: 0.16, goldCol: '#D7F3FF' });
   const fuller = hm(id, { alb: '#6E8494', metal: 0.70, rough: 0.28, bump: 0.02, rim: 0.55 });
   const white = hm(id, { alb: '#F7F1E8', rough: 0.24, bump: 0 });
 
@@ -820,12 +857,8 @@ function buildLongma() {
   hairBuf.capsule(0.030, 0.78, 0, 1.12, -0.20, 0.62, 0, 0);
   add(g, hairBuf.build(), hair);
 
-  const antL = add(g, antlerGeometry(-1, 0.78), horn, -0.08, 1.88, -0.02);
-  const antR = add(g, antlerGeometry(1, 0.78), horn, 0.08, 1.88, -0.02);
-  antL.rotation.set(-0.22, -0.18, -0.42);
-  antR.rotation.set(-0.22, 0.18, 0.42);
-  antL.scale.set(1.18, 1.22, 1.08);
-  antR.scale.set(1.18, 1.22, 1.08);
+  add(g, dragonHornGeometry(-1), horn, -0.078, 1.745, 0.035);
+  add(g, dragonHornGeometry(1), horn, 0.078, 1.745, 0.035);
   const whisk = new MeshBuf();
   whisk.capsule(0.012, 0.92, -0.14, 1.56, 0.20, 0.10, 1.22, 1.32);
   whisk.capsule(0.012, 0.92, 0.14, 1.56, 0.20, 0.10, -1.22, -1.32);
@@ -850,18 +883,15 @@ function buildLongma() {
 
   const spear = new THREE.Group();
   spear.name = 'WeaponMount';
-  const bladeMesh = add(spear, bladeGeometry(0.98, 0.072, 0.018), blade, 0, 0.08, 0);
-  bladeMesh.rotation.y = 0.18;
-  add(spear, new THREE.BoxGeometry(0.008, 0.54, 0.014), fuller, 0, 0.34, 0.004);
-  add(spear, new THREE.SphereGeometry(0.034, 12, 8), scale, 0, -0.10, 0, 0, 0, 0, 1.68, 0.66, 0.76);
-  add(spear, new THREE.SphereGeometry(0.012, 8, 6), horn, -0.026, -0.09, 0.032);
-  add(spear, new THREE.SphereGeometry(0.012, 8, 6), horn, 0.026, -0.09, 0.032);
-  add(spear, new THREE.BoxGeometry(0.16, 0.020, 0.026), scale, 0, -0.08, 0);
-  add(spear, new THREE.CylinderGeometry(0.013, 0.015, 0.24, 8), scale, 0, -0.26, 0);
-  add(spear, new THREE.SphereGeometry(0.020, 8, 6), horn, 0, -0.38, 0);
-  spear.position.set(0.34, 1.12, 0.16);
-  spear.rotation.set(-0.08, 0.12, -0.04);
-  spear.scale.setScalar(1.72);
+  const bladeMesh = add(spear, bladeGeometry(1.08, 0.034, 0.007), blade, 0, 0.16, 0);
+  bladeMesh.rotation.y = 0.06;
+  add(spear, new THREE.BoxGeometry(0.006, 0.62, 0.008), fuller, 0, 0.52, 0.003);
+  add(spear, new THREE.BoxGeometry(0.118, 0.016, 0.022), scale, 0, 0.12, 0);
+  add(spear, new THREE.CylinderGeometry(0.011, 0.013, 0.26, 8), scale, 0, -0.04, 0);
+  add(spear, new THREE.SphereGeometry(0.016, 8, 6), horn, 0, -0.18, 0);
+  spear.position.set(0.33, 0.96, 0.20);
+  spear.rotation.set(0.10, 0.22, -0.28);
+  spear.scale.setScalar(1.0);
   markKeep(spear);
   g.add(spear);
 
@@ -970,7 +1000,7 @@ export function updateHero(g, t, dt, state = {}) {
       b.position.set(Math.cos(a) * 0.58, 1.28 + Math.sin(a * 2.0) * 0.05 - (front > 0 ? 0.02 : 0), Math.sin(a) * 0.42 + 0.12);
       b.rotation.y = Math.atan2(b.position.x, Math.max(0.05, b.position.z));
       b.rotation.x = -0.08;
-      b.scale.setScalar(1.28);
+      b.scale.setScalar(1.0);
     });
   }
   if (u.ribbons) {

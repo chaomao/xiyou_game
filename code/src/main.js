@@ -264,16 +264,17 @@ async function main() {
       cam.lookAt(0.55, 1.18, 0);
       cam.fov = 40;
       world.update(dt * 0.35, t, new THREE.Vector3(0, 8, -20));
-      U.uKeyDir.value.set(-0.62, 0.70, 0.36).normalize();
-      U.uKeyCol.value.set(0.92, 0.74, 0.56);
-      U.uAmbSky.value.set(0.07, 0.045, 0.09);
-      U.uAmbGnd.value.set(0.24, 0.11, 0.05);
-      U.uRimCol.value.set(0.55, 0.92, 1.35);
+      U.uKeyDir.value.set(-0.86, 0.32, 0.36).normalize();
+      U.uKeyCol.value.set(1.06, 0.76, 0.48);
+      U.uAmbSky.value.set(0.026, 0.028, 0.052);
+      U.uAmbGnd.value.set(0.048, 0.024, 0.016);
+      U.uRimCol.value.set(0.28, 0.74, 1.95);
       const id = HEROES[selectI].id;
+      const cool = rim[id];
       E.setLights([
-        { pos: new THREE.Vector3(-2.8, 4.4, 4.2), color: { x: 1.05, y: 0.82, z: 0.58 }, radius: 12 },
-        { pos: new THREE.Vector3(3.8, 2.8, -1.8), color: rim[id], radius: 11 },
-        { pos: new THREE.Vector3(1.15, 0.15, 1.4), color: { x: 0.72, y: 0.28, z: 0.10 }, radius: 4.6 },
+        { pos: new THREE.Vector3(-3.8, 4.6, 2.6), color: { x: 1.22, y: 0.84, z: 0.50 }, radius: 13 },
+        { pos: new THREE.Vector3(4.8, 3.2, -2.4), color: { x: cool.x * 0.28, y: 0.70, z: 1.55 }, radius: 13 },
+        { pos: new THREE.Vector3(1.05, 0.42, 2.2), color: { x: 0.14, y: 0.06, z: 0.03 }, radius: 3.4 },
       ]);
     } else if (screen === 'play' || screen === 'pause') {
       if (screen === 'pause') {
