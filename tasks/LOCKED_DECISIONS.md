@@ -45,6 +45,10 @@
 | 离线打包 | 字体、图片、音频、图标全部相对路径并随包发布。禁止 CDN、localhost、绝对磁盘路径。 |
 | 移动阻尼 | 可验收指标：松手后 0.12 秒内速度降到 5% 以下且不漂移。若保留系数，必须写明帧率无关指数平滑。 |
 
+## 模型返修规范的新审查
+
+`qa/reports/model-fix-spec-audit.md` 在 2026-12-28 09:32（UTC+8）对两份 3D 模型返修规范给出 REJECT。其中 MF-P0-01 指出主角返修规范仍把 inkRim 插在 `lights_fragment_end` 之后，这与上面的 P0-3 冲突，必须改回在 `#include <opaque_fragment>` 之前注入。MF-P0-02 指出 Boss 肩甲裂纹与 P3 白玉裂纹着色器缺少 varying / uniform / 函数定义。这两条以及该报告的 P1、P2 都要改到 PASS。已锁定的 P0-3 口径不变。
+
 ## P2
 
 `qa/reports/spec-consistency-audit.md` 里的 8 条 P2 也必须闭环。早期「P2 可留到第二轮」的说法已作废。逐条标准见 `qa/reports/m1-must-check.md`。

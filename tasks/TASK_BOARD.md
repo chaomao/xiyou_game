@@ -25,8 +25,8 @@
 |---|---|---|
 | 第一版标杆关 | 云端研发 | 未正式交付。2026-12-28 02:38（UTC+8）左右停在 Boss 截图重拍。早上额度恢复后已要求从停下处继续。源码仍未推到 Origin，也未进入本仓库 `code/`。 |
 | Windows `.exe` | 云端研发 | 工程里已有 `tools/build.mjs` 与 `build/win/Xiyou.cs` 的编写痕迹，但没有确认可交付的安装包。 |
-| 模型返修规范复核 | 独立质检 | 同步时出现了 `/workspace/qa-model-fix-audit/` 的进行中文件，`model-fix-spec-audit.md` 还不存在。 |
-| 场景 3D 返修规范 | 主策与美术总监 | `environment-3d-fix-spec.md` 同步时不存在。 |
+| 模型返修规范复核 | 独立质检 | 已写出 `qa/reports/model-fix-spec-audit.md`。结论 REJECT：P0=2、P1=6、P2=7。返修规范需先纠偏。 |
+| 场景 3D 返修规范 | 主策与美术总监 | 已写出 `docs/specs/environment-3d-fix-spec.md`。尚未经过独立质检。 |
 | 本仓库备份 | 总协调 | 文档、SVG、质检和任务资料本次入库。代码待研发推送。 |
 
 ## 下一步队列

@@ -39,4 +39,4 @@ node qa/scripts/xiyou-qa-all.mjs \
 - `m1-manual-review-sheet.md`：人工终审底稿，勾选栏留空，等第一版实机。
 - `selftest-summary.md`：质检脚本自己的正反自测摘要，不是对游戏的审查结论。
 
-同步时 `model-fix-spec-audit.md` 还不存在。质检官当时正在做模型返修规范的复核，工作目录是 `/workspace/qa-model-fix-audit/`，还没有形成报告。报告出来后放到 `qa/reports/`。
+- `model-fix-spec-audit.md`：3D 模型返修规范交叉审查，2026-12-28 09:32（UTC+8）。结论 REJECT，P0=2、P1=6、P2=7。两条 P0 都是按返修规范原文会编译失败的着色器写法。这些条目同样必须改到 PASS，不能跳过。

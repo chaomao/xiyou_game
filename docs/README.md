@@ -23,7 +23,9 @@
 | `visual-review-rubric.md` | 首版视觉联合复审对照卡 |
 | `roadmap-stages-2-3.md` | 第 2、3 关扩展蓝图。标杆关通过前不要开工 |
 
-同步时还不存在 `environment-3d-fix-spec.md`。如果之后写出，放到本目录。
+- `environment-3d-fix-spec.md`：火焰山场景 3D 精修规范，09:32（UTC+8）写出，已一并入库。它与两份角色/Boss 返修规范一起用于第二轮精修。
+
+`docs/specs/hero-3d-model-fix-spec.md` 与 `boss-and-enemies-3d-fix-spec.md` 已被质检交叉审查打回，见 `qa/reports/model-fix-spec-audit.md`（P0=2、P1=6、P2=7，结论 REJECT）。在这些条目改到与锁定裁决一致之前，不要按返修规范原文实现着色器。
 
 ## research/
 

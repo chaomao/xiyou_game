@@ -35,3 +35,4 @@
 - 原协调方说明：第一版还不能玩，也还没经过独立质检；已让云端研发继续补 Boss 截图、网页版和 Windows 安装包。
 - 本次同步核对：GitHub 仓库 `chaomao/xiyou_game` 为空。Origin 仓库只有 `main`，提交 `be72a5c4144da2cea69da40d27d33bb1e56a339a`，内容只有占位 README。云端研发记录的最后事件停在 02:34。
 - 本次同步把文档、SVG、质检脚本与报告、任务交接写入本仓库。PNG/ICO 未上传，登记在 `art/ASSETS_MANIFEST.md`。游戏源码未上传，状态写在 `code/README.md`。
+- 09:32 美术总监写出 `environment-3d-fix-spec.md`。09:33 质检官写出 `model-fix-spec-audit.md`，对两份 3D 模型返修规范给出 REJECT（P0=2、P1=6、P2=7）。这两份在首次推送之后补进本仓库。
