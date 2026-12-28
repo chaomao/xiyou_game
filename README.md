@@ -1,6 +1,6 @@
 # 《西游之刃》
 
-全 3D 自由飞行射击游戏。把《西游记》的角色与火焰山，和彩京《战国之刃》的街机射击、近战、蓄力、保险内核合在一起。当前目标是先做出第 1 关「火焰山·熔岩云海」加牛魔王三阶段的标杆 Demo，同时交付网页版和可离线运行的 Windows 独立 `.exe`。
+全 3D 自由飞行射击游戏。把《西游记》的角色与火焰山，和彩京《战国之刃》的街机射击、近战、蓄力、保险内核合在一起。当前目标是先做出第 1 关「火焰山·熔岩云海」加牛魔王三阶段的标杆 Demo，交付网页版（2026-12-28 起只做网页版，Windows 独立 `.exe` 先不做）。
 
 本仓库是给后续 AI 团队接手用的备份。**代码、设计文档、美术、质检、任务分工分开放。** 接手时先读本页，再读 [`AI_TEAM_HANDOFF.md`](AI_TEAM_HANDOFF.md)。
 
@@ -10,7 +10,7 @@
 
 | 目录 | 放什么 | 不放什么 |
 |---|---|---|
-| [`code/`](code/README.md) | 游戏源码。目前源码还没有从云端研发推出来，这里只有结构说明和同步状态 | 设计文档、质检报告 |
+| [`code/`](code/README.md) | 第一关网页版可玩精华段源码（Origin `cursor/xiyou-web-m1-690d` @ `462e9991`）。29 个二进制资源未同步，见该目录说明 | 设计文档、质检报告 |
 | [`docs/`](docs/README.md) | 圣经、美术/UI/音频/VFX/平衡/骨骼/Boss/3D 返修规范、参考工程说明 | 任务看板、质检脚本 |
 | [`art/`](art/ASSETS_MANIFEST.md) | 已入库的离线 SVG；PNG/ICO 因接口只能写文本，只登记在清单里 | 源码 |
 | [`qa/`](qa/README.md) | 质检手册、自动化脚本、审计报告、首版必查清单和人工终审底稿 | 游戏源码 |
@@ -46,7 +46,7 @@
 
 1. 读 [`AI_TEAM_HANDOFF.md`](AI_TEAM_HANDOFF.md)，按里面的四份系统提示拉起团队：总协调、主策与美术总监、全 3D 研发、独立质检。
 2. 读 [`tasks/LOCKED_DECISIONS.md`](tasks/LOCKED_DECISIONS.md)。用户决定和质检裁决优先于任何规范原文。
-3. 读 [`tasks/TASK_BOARD.md`](tasks/TASK_BOARD.md) 和 [`code/README.md`](code/README.md)，确认第一版还没交付、源码还没进本仓库。
+3. 读 [`tasks/TASK_BOARD.md`](tasks/TASK_BOARD.md) 和 [`code/README.md`](code/README.md)，确认网页版精华段的交付状态和已知缺口。
 4. 不要把「有截图」当成「已通过质检」。27 条必查项和 12 条红线都必须改到 PASS，不能跳过。
 5. 每完成一个阶段，就把对应目录的更新推回 https://github.com/chaomao/xiyou_game ，并在 `tasks/PROGRESS_LOG.md` 追加一条带 UTC+8 时间的记录。
 

@@ -36,3 +36,12 @@
 - 本次同步核对：GitHub 仓库 `chaomao/xiyou_game` 为空。Origin 仓库只有 `main`，提交 `be72a5c4144da2cea69da40d27d33bb1e56a339a`，内容只有占位 README。云端研发记录的最后事件停在 02:34。
 - 本次同步把文档、SVG、质检脚本与报告、任务交接写入本仓库。PNG/ICO 未上传，登记在 `art/ASSETS_MANIFEST.md`。游戏源码未上传，状态写在 `code/README.md`。
 - 09:32 美术总监写出 `environment-3d-fix-spec.md`。09:33 质检官写出 `model-fix-spec-audit.md`，对两份 3D 模型返修规范给出 REJECT（P0=2、P1=6、P2=7）。这两份在首次推送之后补进本仓库。
+
+## 2026-12-28 上午（范围调整与 M1 同步）
+
+- 用户调整范围：只做网页版，Windows `.exe` 先不做；要求省 token；可以暂停防卡死巡检；不必做完整个第一关，先完成第一关的一部分即可。每小时防卡死巡检已暂停。
+- 质检官补全 `model-fix-spec-audit.md` 并纳入环境规范：REJECT，P0=6、P1=9、P2=9。
+- 美术总监报告三份 3D 返修规范的 6 条 P0 + 9 条 P1 已定点修补（另顺手改了 7 条模型 P2），随后待命省额度。独立质检尚未复审。
+- 云端研发把第一关网页版可玩精华段推到 Origin `mao-chao/tmp-31c41830d7e01275` 分支 `cursor/xiyou-web-m1-690d`，提交 `462e9991af7152276ecac8b43a552c4fad472136`。`.exe` 按用户要求跳过。
+- 本次同步：59 个文本源码/配置进入 `code/`；29 个二进制字体/PNG/ICO 未同步，清单见 `code/README.md`。三份修订规范、完整审查报告、研发自测 `qa/reports/m1-qa-report.json` 一并入库。
+- 已知 M1 缺口：程序化 3D 模型偏粗糙；Boss P3 吐息预警带罩住白牛正面，削弱弹幕对比；SwiftShader 下约 4.3 FPS；27 条必查清单待闭环。第一版仍未经过独立质检。
