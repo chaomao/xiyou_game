@@ -60,7 +60,7 @@
 | 耳 | 独立网格 | 见角色 |
 | 冠冕 / 发髻 | `LatheGeometry(pts, 24)` 做冠座与发髻，`ExtrudeGeometry` 做冠沿浮雕与凤翅 | 旋转 24 |
 
-颅骨半径 `r`（颅骨中心到头顶，不含冠）：悟空 `0.145 m`，八戒 `0.20 m`，沙僧 `0.125 m`，白龙马 `0.118 m`。头身比按「含冠不含翎 / 不含角的身高 ÷ 头高」控制在 6.2–7.0，战斗背面不靠脸识别，选人近景必须能看出五官。
+颅骨半径 `r`（颅骨中心到头顶，不含冠）：悟空 `0.145 m`，八戒 `0.20 m`，沙僧 `0.125 m`，白龙马 `0.118 m`。头身比按「含冠不含翎 / 不含角的身高 ÷ 头高」控制在 6.2–7.0，**八戒除外**；八戒因头大、肩宽、腹厚，头身比锁定约 **5.8**（允许 5.6–6.0），但仍须满足肩宽为悟空 1.45 倍，战斗背面不靠脸识别，选人近景必须能看出五官。
 
 颅骨顶点变形（在几何体局部坐标，颅骨中心为原点，面前为 `-Z`）：
 
@@ -351,11 +351,30 @@ function buildHeroEnvironment(renderer) {
   sky.geometry.dispose(); sky.material.dispose();
   key.geometry.dispose(); key.material.dispose();
   lava.geometry.dispose(); lava.material.dispose();
-  return rt.texture;
+  return rt; // 返回渲染目标本体，便于登记与释放；贴图取 rt.texture
 }
 
-scene.environment = buildHeroEnvironment(renderer);
-scene.environmentIntensity = 1.05; // r163+。更早版本改用 material.envMapIntensity = 1.05
+// 环境图在应用启动时生成一次并全局复用；重开、切角、回到选人不重建。
+let heroEnvRT = buildHeroEnvironment(renderer);
+scene.environment = heroEnvRT.texture;
+
+// 仅在必须重建时调用（例如渲染器上下文丢失后恢复）；先释放旧目标，避免显存逐次增长。
+function rebuildHeroEnvironment(renderer) {
+  const old = heroEnvRT;
+  heroEnvRT = buildHeroEnvironment(renderer);
+  scene.environment = heroEnvRT.texture;
+  if (old) old.dispose();
+}
+
+// 应用退出或整体销毁时：
+function disposeHeroEnvironment() {
+  scene.environment = null;
+  if (heroEnvRT) heroEnvRT.dispose();
+  heroEnvRT = null;
+}
+// 不使用 scene.environmentIntensity：基线 r160 的 Scene 上没有该属性，赋值不报错也不生效。
+// 环境强度统一写在材质上：
+for (const m of heroMaterials) m.envMapIntensity = 1.05; // heroMaterials = 该角色全部 MeshPhysicalMaterial；金属目标 0.9–1.2，见下
 ```
 
 金属的 `envMapIntensity` 目标 `0.9–1.2`。低于 `0.6` 会重新发灰。不要用 `scene.background = env` 把环境图直接铺成背景，背景仍是火焰山场景。
@@ -428,7 +447,61 @@ function heightToNormal(heightCanvas, strength = 2.2) {
 | 毛发 / 鬃毛 | `0.00` | `0.72` | `0` | — | |
 | 云雾 | 不走金属流程 | — | — | — | 透明、噪声、金边，见各角色 |
 
-inkRim 按 VFX §3.4 注入 `onBeforeCompile`，插在 `lights_fragment_end` 之后。四主角参数用第 0 节锁定表，不要四人共用一组。轮廓最外圈要能看到暗墨线 `#120B18`，受光侧有暖金边。熔岩背景上，暗墨线是角色从背景里跳出来的依据。
+inkRim 按 M1 P0-3 锁死口径注入 `onBeforeCompile`，插入位置为 `#include <opaque_fragment>` **之前**；禁止插在 `lights_fragment_end` 之后（Three.js r160 中 `outgoingLight` 在 `lights_fragment_end` 之后才声明，插在其后会报 `'outgoingLight' : undeclared identifier`，材质编译失败）。VFX §3.4 只提供 inkRim 的算法与参数表，其代码注释里的注入位置以本条 P0-3 口径为准。四主角参数用第 0 节锁定表，不要四人共用一组。轮廓最外圈要能看到暗墨线 `#120B18`，受光侧有暖金边。熔岩背景上，暗墨线是角色从背景里跳出来的依据。
+
+可直接粘贴的 inkRim 注入（加载期执行一次；四主角各建一份 uniform，参数取第 0 节锁定表）：
+
+```js
+// inkRim：插入 #include <opaque_fragment> 之前（M1 P0-3）。禁止 lights_fragment_end 之后。
+const INK_RIM_PARS = `
+uniform float uRimPower;
+uniform float uInkStrength;
+uniform float uGoldStrength;
+uniform vec3  uRimLightDirView;
+uniform vec3  uGoldRimColor;   // 悟空 / 八戒为 #FFB703；沙僧混 #2DD4BF 30%；白龙马混 #BAE6FD 50%
+`;
+const INK_RIM_BODY = `
+{
+  float ndv  = max(dot(normalize(normal), normalize(vViewPosition)), 0.0);
+  float fres = pow(1.0 - ndv, uRimPower);                 // uRimPower 2.5–4.0
+  float ndl  = dot(normalize(normal), normalize(uRimLightDirView));
+  float litSide = smoothstep(-0.2, 0.6, ndl);
+  vec3 inkLine = vec3(0.071, 0.043, 0.094);               // #120B18
+  float inkMask  = smoothstep(0.55, 0.95, fres) * (1.0 - litSide * 0.6);
+  float goldMask = smoothstep(0.35, 0.85, fres) * litSide;
+  outgoingLight = mix(outgoingLight, inkLine, inkMask * uInkStrength);
+  outgoingLight += uGoldRimColor * goldMask * uGoldStrength;
+}
+`;
+
+function applyInkRim(material, p) {
+  const u = {
+    uRimPower:        { value: p.power },
+    uInkStrength:     { value: p.ink },
+    uGoldStrength:    { value: p.gold },
+    uRimLightDirView: { value: new THREE.Vector3(-0.4, 0.8, 0.45).normalize() }, // 视图空间主光方向，随主光更新
+    uGoldRimColor:    { value: new THREE.Color(p.goldHex) },
+  };
+  material.userData.inkRim = u;               // 运行时只改 value，不新建对象
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);        // 绑定同一组 uniform 对象
+    shader.fragmentShader = INK_RIM_PARS + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      INK_RIM_BODY + '\n#include <opaque_fragment>'
+    );
+  };
+  material.customProgramCacheKey = () => 'inkRim_v1';
+  material.needsUpdate = true;
+  return material;
+}
+
+// 例：悟空
+// applyInkRim(wukongArmorMat, { power: 3.0, ink: 0.70, gold: 0.85, goldHex: '#FFB703' });
+// 沙僧 goldHex：#FFB703 与 #2DD4BF 按 70/30 混合；白龙马 goldHex：#FFB703 与 #BAE6FD 各 50%。
+```
+
+若同一材质还要注入 `uHitFlash` 或 `uDissolve`，在同一个 `onBeforeCompile` 里完成：dissolve 同样插在 `#include <opaque_fragment>` 之前，并使用自定义 varying `vWorldPos`，顶点里写 `vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`，不依赖 `vWorldPosition`（P0-3）。提审时附首次加载 Console 截图，`THREE.WebGLProgram: Shader Error` 必须为 0。
 
 自发光强度对照圣经 Bloom 标注，写入 `emissiveIntensity`，并确认该值高于 Bloom 阈值 `0.85` 时才会泛光：
 
@@ -445,9 +518,9 @@ inkRim 按 VFX §3.4 注入 `onBeforeCompile`，插在 `lights_fragment_end` 之
 
 ### 病灶 5：背面剪影雷同（越肩视角分不清谁是谁）
 
-**判定为病灶：** 去掉颜色、只留黑色剪影后，两名角色在 3 秒内不能稳定区分；或四人都是「一个身子加一块背后矩形」。
+**判定为病灶：** 去掉颜色、只留黑色剪影后，两名角色在 1 秒内不能稳定区分；或四人都是「一个身子加一块背后矩形」。
 
-**3 秒背面轮廓识别法则。** 战斗相机越肩，角色约占画面高度的 18%–28%。识别只靠大形，不靠五官。
+**1 秒背面轮廓识别法则。**（时限以 `qa-reports/m1-manual-review-sheet.md` 失败模式 3 为准：去色剪影无法在 1 秒内区分即直接 P0 打回。） 战斗相机越肩，角色约占画面高度的 18%–28%。识别只靠大形，不靠五官。
 
 | 识别键 | 孙悟空 | 猪八戒 | 沙和尚 | 白龙马 |
 |---|---|---|---|---|
@@ -468,7 +541,7 @@ inkRim 按 VFX §3.4 注入 `onBeforeCompile`，插在 `lights_fragment_end` 之
 剪影测试做法：
 1. 同一战斗相机、同一时刻，分别只显示一名主角，背景换成纯白，角色材质换成纯黑 `MeshBasicMaterial`，关闭 Bloom。
 2. 输出四张背面剪影。
-3. 打乱顺序，评审在每张图上 3 秒内说出角色。四人都正确才通过。
+3. 打乱顺序，评审在每张图上 1 秒内说出角色。四人都正确才通过。
 4. 若失败，先加大上表「头顶以上剪影」和「背后大件」，不要先加颜色。
 
 ---
@@ -511,7 +584,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 | 金箍棒 | 三段，见病灶 3 | `WeaponMount` → `RightHandMount` | 静止 `1.6 m` |
 | 筋斗云 | 7–9 个 `SphereGeometry(0.28–0.42, 14, 10)` 团簇，或 3 层噪声卡片；外缘金边 | `JindouCloud` / `CloudMount` | 乳白 `#F3E6C8`，金边 `#FFD166` |
 | 毫毛分身 ×2 | 缩小的猴形剪影，高约 `0.42 m`，外加金色气旋环 `TorusGeometry(0.28, 0.018, 8, 24)` | 逻辑锚点 `FamiliarL` / `FamiliarR`，网格挂场景 | 延迟 `0.15 s` |
-| 元神核心 | `SphereGeometry(0.06, 12, 10)` 可见亮点；判定球仍为 `0.38 m`，判定球不要做成不透明实体 | `HeroRoot` | 背面从腰侧或甲缝可读 |
+| 元神核心 | `SphereGeometry(0.06, 12, 10)` 可见亮点，半径 `0.06 m`，**不透明度 ≤ 0.5**（VFX §1.6，避免与弹幕混淆）；判定球仍为 `0.38 m`，判定球不要做成不透明实体 | `HeroRoot` | 背面从腰侧或甲缝可读 |
 
 手臂不要只有上臂：上臂、前臂、手掌分开。手掌 `BoxGeometry` 禁止；用 `SphereGeometry(0.045, 10, 8)` 压扁，再加拇指。握棒的手指至少做出包裹感。
 
@@ -551,7 +624,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 **比例**
 - 身高 `1.92 m`：脚底到鬃顶，不含钯头。比悟空更高更厚。
 - 含肩甲肩宽 `0.58 × 1.45 = 0.84 m`。
-- 头身比约 `5.8`，头大、肩宽、腹厚。`BellyPivot` 呼吸幅度大于胸。
+- 头身比约 `5.8`（允许 5.6–6.0；第 1 节头身比 6.2–7.0 的例外），头大、肩宽、腹厚。`BellyPivot` 呼吸幅度大于胸。
 
 **核心几何体清单**
 
@@ -715,12 +788,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 | 角色 | 三角面 | draw call | 本体粒子上限（不因建模增加） |
 |---|---|---|---|
-| 孙悟空 | `3,500–6,500`，目标 `4,800–6,200` | `≤ 12` | 90 |
-| 猪八戒 | `3,500–6,500`，目标 `5,200–6,500` | `≤ 12` | 110 |
-| 沙和尚 | `3,500–6,500`，目标 `4,600–6,200` | `≤ 12` | 80 |
-| 白龙马 | `3,500–6,500`，目标 `4,400–6,200` | `≤ 12` | 100 |
+| 孙悟空 | `4,800–6,200`，上限 `6,500` | `≤ 12` | 90 |
+| 猪八戒 | `5,200–6,500`，上限 `6,500` | `≤ 12` | 110 |
+| 沙和尚 | `4,600–6,200`，上限 `6,500` | `≤ 12` | 80 |
+| 白龙马 | `4,400–6,200`，上限 `6,500` | `≤ 12` | 100 |
 
-统计方法：`renderer.info.render.calls` 在只渲染该角色时读取；三角面用 `renderer.info.render.triangles`。选人台若另有法阵，法阵不计入角色 draw call，但要在记录里分开写。满载战斗仍须满足红线 5：1080p 稳定 `≥ 60 FPS`，1% Low `≥ 45 FPS`。次级物理不得每帧分配新对象。
+统计方法：`renderer.info.render.calls` 在只渲染该角色时读取；三角面用 `renderer.info.render.triangles`。选人台若另有法阵，法阵不计入角色 draw call，但要在记录里分开写。满载战斗仍须满足红线 5：1080p 稳定 `≥ 60 FPS`，1% Low `≥ 45 FPS`。次级物理不得每帧分配新对象。PMREM 环境渲染目标 `heroEnvRT` 列入 `dispose()` 清理清单；通关、阵亡、切角重开 3 次后，`renderer.info.memory.textures` 不得增长。
 
 ---
 
@@ -749,37 +822,37 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 | # | 检查 | 通过标准 | 不通过 |
 |---|---|---|---|
-| B1 | 背面剪影 | 按病灶 5 的黑剪影测试，3 秒内四人都能区分 | 去色后有两人混淆 |
+| B1 | 背面剪影 | 按病灶 5 的黑剪影测试，1 秒内四人都能区分 | 去色后有两人混淆 |
 | B2 | 肩宽 | 八戒 / 悟空肩宽比 `1.45 ± 0.05` | 四人肩宽接近 |
 | B3 | 次级动态 | 压坡时双翎、披风、铜铃、念珠、缎带有滞后摆动；悟空速度 > `30 m/s` 时双翎拉直；白龙马缎带有丝绸波浪 | 附件僵硬，像静态摆件 |
 | B4 | 压坡 | 满横移 Roll 不超过 ±32°，满升降 Pitch 不超过 ±22°；悟空比八戒更快压到位 | 无压坡，或身体不倾而只有平移 |
 | B5 | 不挡准星 | 武器、披风、缎带、使魔不覆盖屏幕中央准星的持续遮挡。中央以主角核心为参照的准星区域保持可读 | 横持武器或缎带长期盖住准星 |
-| B6 | 自机核心 | 胸口元神核心可见，视觉亮点小于判定半径 `0.38 m`；披风不得把核心完全盖死 | 找不到自机位置，或把整个人做成判定大小的光球 |
+| B6 | 自机核心 | 胸口元神核心可见，视觉亮点半径 `0.06 m`、不透明度 ≤ 0.5，小于判定半径 `0.38 m`；披风不得把核心完全盖死 | 找不到自机位置，或把整个人做成判定大小的光球 |
 | B7 | 熔岩背景分离 | 在熔岩云海中，inkRim 暗墨轮廓稳定可见，角色不融进橙红背景 | 轮廓消失，只剩一团与背景同色的色块 |
 | B8 | 脚下云跟随 | 云跟随位置，桶滚时云不跟着滚整圈，倾斜 ≤ ±8° | 云随桶滚翻转，或云与脚分离超过 `0.3 m` |
 | B9 | 比例与原点 | 胸口位于 `HeroRoot`；Hitbox 仍为 `0.38 m`；模型没有为了入画被整体缩到明显小于 `1.8 m` 身高的可读尺度 | 原点在脚底导致核心错位；角色小到看不清是谁 |
 | B10 | 性能 | 该角色 draw call `≤ 12`，三角面 `≤ 6,500`；满载仍 `≥ 60 FPS` | 超预算，或为了细节关掉对象池造成卡顿 |
 
-### 快速返修优先级
+### 施工顺序建议（不代表验收分级）
 
-时间紧时按这个顺序做。P0 做完，选人台和越肩背面会先出现质变；P1、P2 再补近景细节。
+以下只是建议的动手顺序，**不是验收分级**。面部与头冠、武器分节、叠穿层次、脚下云与使魔、draw call 合并、三角面与 60 FPS 核对**全部属于首版必交项**，任何一项未完成都不得提审；不存在「可延后」的项目。面部缺失按 `qa-reports/m1-manual-review-sheet.md` 失败模式 1 直接 P0 打回。
 
-**P0 — 先做这 3 件**
-1. **接上 PMREM 程序化环境图**，金属 `envMapIntensity` 提到 `0.9–1.2`，并给四主角挂上 inkRim。这一步单独就能去掉发灰塑料感。
+**第 1 步 — 材质与背面大形**
+1. **接上 PMREM 程序化环境图**，金属 `envMapIntensity` 提到 `0.9–1.2`，并给四主角挂上 inkRim（注入 `#include <opaque_fragment>` 之前）。这一步单独就能去掉发灰塑料感。
 2. **补程序化凹凸 / 法线**：锁子甲鳞纹、乌金锤纹、织锦布纹、珠光龙鳞，256×256，启动时生成一次。
 3. **补背面轮廓大件**：悟空双翎各 `2.2 m` + 火红破披风；八戒 `1.45×` 宽肩 + 背后斜挂九齿钉钯 + 铜铃；沙僧 9 颗骷髅念珠 + 背后横置双头宝杖；白龙马两条 `2.6 m` 双层冰蓝缎带 + 龙角。没有这些，越肩视角四人仍然分不开。
 
-**P1 — 面部与武器分节**
-- 颅骨变形、吻部、眉眼、完整冠饰、沙僧完整长须、八戒完整头冠。
+**第 2 步 — 面部、头冠与武器分节（首版必交）**
+- 颅骨变形、吻部、眉眼、完整冠饰、沙僧完整长须、八戒完整头冠。选人正面近景必须能看清五官或眼部自发光。
 - 四把武器按病灶 3 的分节重做。
 - 叠穿肩甲、裙甲、内衬。
 
-**P2 — 近景与附件收尾**
+**第 3 步 — 近景细节、附件与预算收口（首版必交）**
 - 冠沿浮雕、兽面吞肩、骷髅浮雕、熔岩齿纹、红缨、剑格龙首。
 - 脚下四种云的形态差异、使魔造型、缎带双层、筋斗云金边。
-- 合并 draw call，核对三角面与 60 FPS。
+- 合并 draw call（单角色 `≤ 12`），核对三角面（§2.5 各角色区间）与 1080p `≥ 60 FPS`、1% Low `≥ 45 FPS`。
 
-P0 未完成时，不要把时间花在 P2 的浮雕上。
+第 1 步未完成时，不要把时间花在第 3 步的浮雕上；但这不改变三步全部必须在首版交付。
 
 ---
 

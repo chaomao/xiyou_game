@@ -104,7 +104,7 @@ BossRoot                         // 世界位置；Boss 逻辑原点 = 胸口（
 |---|---|---|---|
 | 0.00–0.35 s | 0–21 | 怒吼，P1 仰头张口，残甲出现发光裂纹 `#FF6B00` | `P1_Jaw` 旋转 −22°；身体材质 `uCrackGlow` 0 → 1 |
 | 0.35–0.70 s | 21–42 | 残甲向外崩裂；若仍有未破肩甲，此时碎落（不加分、不掉落） | 预切甲片沿法线外飞 4–7 m/s，旋转；未破肩甲直接走碎块飞散，跳过 +10,000 与掉落 |
-| 0.55–0.95 s | 33–57 | 爆炸火雾粒子球从胸口膨胀，遮住全身 | `BossMorphMask`：池化粒子 160–220 颗，`#FF4500` → `#FFB703`，加法混合；外加一个半径 0 → 9 m 的熔岩光晕壳（背面剔除关闭，加法，不透明度 0.0 → 0.75） |
+| 0.55–0.95 s | 33–57 | 爆炸火雾粒子球从胸口膨胀，遮住全身 | `BossMorphMask`：池化粒子 160–220 颗，`#FF4500` → `#FFB703`，加法混合；外加一个半径 0 → 9 m 的熔岩光晕壳（背面剔除关闭，加法，不透明度 0.0 → 0.75，`renderOrder = 15`，`depthWrite = false`，低于敌弹墨环 40 与预警线 50） |
 | 0.80 s | 48 | **遮罩最浓的一帧切换显隐** | `BossP1Group.visible = false`，`BossP2Group.visible = true`；P2 初始 `scale = 0.92`，战旗收拢在背后 |
 | 0.95–1.45 s | 57–87 | 火雾散开，P2 放大到 1.0，6 面战旗依次展开成扇形，赤金雷角从角根向角尖点亮 | `scale` 用 easeOutBack；战旗每面间隔 0.06 s 展开；雷角 `emissiveIntensity` 0.4 → 2.2 |
 | 1.45–1.80 s | 87–108 | 天色骤暗、熔岩海升高（场景侧），P2 定格，对齐 BOSS_P2 第 1 拍 | 遮罩粒子回收进池 |
@@ -114,9 +114,9 @@ BossRoot                         // 世界位置；Boss 逻辑原点 = 胸口（
 | 时间 | 帧 | 演出 | 实现 |
 |---|---|---|---|
 | 0.00–0.50 s | 0–30 | 火山云海剧震，P2 战旗燃烧加剧并向内收拢 | 震屏 trauma 0.35；旗面火焰 uniform 增强 |
-| 0.50–1.00 s | 30–60 | 巨型火雾与墨烟球包裹 P2，半径扩到 26 m | 池化粒子 260–320 颗（火雾 + `#120B18` 墨烟），光晕壳半径 0 → 26 m |
+| 0.50–1.00 s | 30–60 | 巨型火雾与墨烟球包裹 P2，半径扩到 26 m | 池化粒子 260–320 颗（火雾 + `#120B18` 墨烟），光晕壳半径 0 → 26 m；光晕壳 `renderOrder = 15`，`depthWrite = false`，不透明度峰值 ≤ 0.75 |
 | 0.90 s | 54 | **切换显隐** | `BossP2Group.visible = false`，`BossP3WhiteOxGroup.visible = true`；P3 初始 `scale = 0.85`，裂纹 emissive 从 0 起 |
-| 1.00–1.80 s | 60–108 | 火雾散开，白牛从墨烟中显形，熔岩裂纹由暗到亮，赤焰鬃毛燃起，相机切入宏大仰拍环绕 | `scale` 0.85 → 1.0 easeOutCubic；`uCrackIntensity` 0 → 2.6 |
+| 1.00–1.80 s | 60–108 | 火雾散开，白牛从墨烟中显形，熔岩裂纹由暗到亮，赤焰鬃毛燃起，相机切入宏大仰拍环绕 | `scale` 0.85 → 1.0 easeOutCubic；`uCrackIntensity` 0 → 1（显形系数，终点为 1；裂纹亮度由 `peak` 2.6 / 狂暴 3.0 决定，见 1.4.6） |
 | 1.80–2.20 s | 108–132 | 白牛仰首长哞，双目灼金，定格进入 P3 循环 | 下颌开合一次 |
 
 规则：
@@ -207,11 +207,85 @@ inkRim：`uRimPower` 2.8，`uInkStrength` 0.85，`uGoldStrength` 0.80。所有 P
 
 | 状态 | 进入条件 | 视觉 | 实现 |
 |---|---|---|---|
-| 完好 | 部位 HP 2,800–1,401（> 50%） | 赤铜完整，兽首清晰，无裂纹 | `uCrackAmount = 0`，无烟 |
-| 受损 | 部位 HP ≤ 1,400（< 50%） | 兽首表面出现 3–5 条熔岩裂纹，亮 `#FF6B00` → `#FFB703`，缓慢呼吸；甲缝冒黑烟 | 进入瞬间播一次 SFX_BOSS_ARMOR_CRACK；`uCrackAmount` 0 → 1，用 0.2 s；裂纹 emissive 强度 1.6 + 0.4·sin(2π·1.2·t)；黑烟从池中取，每侧持续 6 颗/s，`#120B18`，NormalBlending，寿命 0.9 s，上升 1.2 m/s |
+| 完好 | 部位 HP ≥ 1,401（> 50%） | 赤铜完整，兽首清晰，无裂纹 | `uCrackAmount = 0`，无烟 |
+| 受损 | 部位 HP ≤ 1,400（≤ 50%） | 兽首表面出现 3–5 条熔岩裂纹，亮 `#FF4500` → `#FFB703`，缓慢呼吸；甲缝冒黑烟 | 进入瞬间播一次 SFX_BOSS_ARMOR_CRACK；`uCrackAmount` 0 → 1，用 0.2 s；裂纹 emissive 强度 1.6 + 0.4·sin(2π·1.2·t)；黑烟从池中取，每侧持续 6 颗/s，`#120B18`，NormalBlending，寿命 0.9 s，上升 1.2 m/s |
 | 破甲断口 | 部位 HP ≤ 0 | 外甲碎裂飞散，露出焦黑残茬，断口持续高频火星与电弧 | 见下方逐帧 |
 
 受损态裂纹 shader（与 P3 共用噪声函数）：
+
+裂纹 shader 的声明与注入（**加载期完成**，左右肩甲各一份材质实例、各自一套 uniform；缺任何一项都会在 r160 报 undeclared identifier）：
+
+```js
+// 肩甲受损裂纹：MeshPhysicalMaterial + onBeforeCompile
+const SHOULDER_VERT_PARS = `
+varying vec3 vLocalPos;
+`;
+const SHOULDER_FRAG_PARS = `
+varying vec3 vLocalPos;
+uniform float uCrackAmount;   // 0 = 完好，1 = 受损；进入受损态时 0.2 s 内 0 → 1
+uniform float uCrackGlow;     // 1.6 + 0.4·sin(2π·1.2·t)，范围 1.2–2.0
+
+// 与 P3 共用的噪声函数
+float hash31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+
+// 3D Voronoi：返回 F2 - F1，越小越靠近细胞边界
+float voronoiEdge(vec3 x){
+  vec3 n = floor(x), f = fract(x);
+  float f1 = 8.0, f2 = 8.0;
+  for (int k = -1; k <= 1; k++)
+  for (int j = -1; j <= 1; j++)
+  for (int i = -1; i <= 1; i++){
+    vec3 g = vec3(float(i), float(j), float(k));
+    vec3 o = vec3(hash31(n + g), hash31(n + g + 17.1), hash31(n + g + 31.7));
+    float d = length(g + o - f);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+  }
+  return f2 - f1;
+}
+
+float fbm3(vec3 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++){ s += a * hash31(floor(p)); p *= 2.02; a *= 0.5; }
+  return s;
+}
+
+// 裂纹遮罩：返回 F2 - F1，0 = 裂纹内，越大越远离裂纹
+float crackMask(vec3 p){
+  vec3 q = p + (fbm3(p * 0.9) - 0.5) * 0.6;   // FBM 扰动，裂纹弯曲
+  return voronoiEdge(q);
+}
+`;
+
+// 下方 glsl 代码块中的肩甲裂纹主体，原样作为字符串
+const SHOULDER_CRACK_BODY = `
+float c = crackMask(vLocalPos * 1.8);          // 0 = 裂纹内，1 = 完整表面
+float crack = (1.0 - smoothstep(0.0, 0.06, c)) * uCrackAmount;
+vec3 crackCol = mix(vec3(1.0, 0.271, 0.0), vec3(1.0, 0.718, 0.012), crack); // #FF4500 → #FFB703
+totalEmissiveRadiance += crackCol * crack * uCrackGlow;   // uCrackGlow ≈ 1.6–2.0
+`;
+
+function applyShoulderCrack(material) {
+  const u = { uCrackAmount: { value: 0 }, uCrackGlow: { value: 1.6 } };
+  material.userData.crack = u;                 // 运行时只改 value
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);         // 绑定同一组 uniform 对象
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + SHOULDER_VERT_PARS)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocalPos = position;'); // 肩甲不是 InstancedMesh，不乘 instanceMatrix
+    shader.fragmentShader = SHOULDER_FRAG_PARS + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n' + SHOULDER_CRACK_BODY
+    );
+    // 若该材质同时挂 inkRim：inkRim 插在 '#include <opaque_fragment>' 之前（M1 P0-3），两段注入可共存。
+  };
+  material.customProgramCacheKey = () => 'shoulderCrack_v1';
+  material.needsUpdate = true;
+  return material;
+}
+```
+
+`SHOULDER_CRACK_BODY` 为下面这段，注入 `#include <emissivemap_fragment>` 之后（此处 `totalEmissiveRadiance` 已声明，注入点本身可用）：
 
 ```glsl
 // 肩甲材质 onBeforeCompile，emissivemap_fragment 之后
@@ -388,6 +462,126 @@ P3-A 张口：预警开始时下颌张开 0° → 18°，出手时张到 28°，
 | 常态脉动 | 0.6 Hz，亮度 2.3–2.6 |
 | HP < 10% | 脉动频率**翻倍**到 1.2 Hz，亮度上限 3.0，鬃毛火焰高度 ×1.3 |
 | inkRim | `uRimPower` 3.2，`uInkStrength` 0.90，`uGoldStrength` 0.65 |
+
+P3 裂纹 shader 的声明与注入（**加载期完成**；`P3_Body` 合并网格、下颌、双角、蹄若共用这套裂纹，各自材质实例绑定同一组 uniform 对象）：
+
+**坐标口径**：`vLocalPos` 必须是 `BossP3WhiteOxGroup` 局部坐标（原点 = 躯干几何中心，`+Z` 朝玩家 / 鼻尖，`+Y` 向上，单位米），否则 `crackRegionWeight` 的分区会错位。合并网格在合并前已把子网格变换烘焙进顶点（§1.5 合并规则），其 `position` 即该坐标；下颌、双角、蹄等独立节点的 `position` 是节点自身局部坐标，加载期按下式烘焙出属性 `aCrackPos`，顶点里改写 `vLocalPos = aCrackPos;`。
+
+```js
+// 加载期：把独立节点的顶点变换到 BossP3WhiteOxGroup 局部空间
+function bakeCrackPos(mesh, root /* = BossP3WhiteOxGroup */) {
+  root.updateWorldMatrix(true, true);
+  const m = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+  const src = mesh.geometry.attributes.position;
+  const arr = new Float32Array(src.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < src.count; i++) {
+    v.fromBufferAttribute(src, i).applyMatrix4(m);
+    arr.set([v.x, v.y, v.z], i * 3);
+  }
+  mesh.geometry.setAttribute('aCrackPos', new THREE.BufferAttribute(arr, 3));
+}
+
+const P3_VERT_PARS_MERGED = `
+varying vec3 vLocalPos;
+`;
+const P3_VERT_PARS_BAKED = `
+attribute vec3 aCrackPos;
+varying vec3 vLocalPos;
+`;
+const P3_FRAG_DECL = `
+varying vec3 vLocalPos;
+uniform float uCrackIntensity;  // 0 → 1 显形系数；P3 显形 1.00–1.80 s 从 0 升到 1，之后保持 1
+uniform float uEnraged;         // 本体总 HP < 10%（低于 3,600）时置 1
+uniform float uTime;            // 秒
+
+// 分区权重（1.4.6 表）：肩、胸、前腿 1.0；腹与后腿 0.6；头部 0.5；角 0.8
+float crackRegionWeight(vec3 p){
+  float w = 1.0;                                                   // 肩、胸、前腿
+  float legBand = 1.0 - smoothstep(-11.0, -8.5, p.y);               // 腿部：明显低于腹底
+  float rear    = 1.0 - smoothstep(-4.0, 0.0, p.z);                 // 躯干后半
+  float hindLeg = legBand * rear;                                  // 后腿
+  float belly   = (1.0 - legBand) * (1.0 - smoothstep(-7.2, -4.0, p.y)); // 腹底一带
+  w = mix(w, 0.6, clamp(max(hindLeg, belly), 0.0, 1.0));            // 腹与后腿 0.6
+  float horn = smoothstep(8.5, 10.5, p.y) * smoothstep(12.0, 15.0, p.z); // 头部上方的双角
+  float head = smoothstep(16.0, 19.0, p.z) * (1.0 - horn);              // 颈前至鼻尖
+  w = mix(w, 0.5, head);                                           // 头部 0.5
+  w = mix(w, 0.8, horn);                                           // 角 0.8
+  return w;
+}
+`;
+
+const p3CrackUniforms = {
+  uCrackIntensity: { value: 0 },
+  uEnraged:        { value: 0 },
+  uTime:           { value: 0 },
+};
+
+// 下方 glsl 代码块中的三个噪声函数与裂纹主体，原样作为字符串
+const P3_NOISE_FUNCS = `
+float hash31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+
+// 3D Voronoi：返回 F2 - F1，越小越靠近细胞边界
+float voronoiEdge(vec3 x){
+  vec3 n = floor(x), f = fract(x);
+  float f1 = 8.0, f2 = 8.0;
+  for (int k = -1; k <= 1; k++)
+  for (int j = -1; j <= 1; j++)
+  for (int i = -1; i <= 1; i++){
+    vec3 g = vec3(float(i), float(j), float(k));
+    vec3 o = vec3(hash31(n + g), hash31(n + g + 17.1), hash31(n + g + 31.7));
+    float d = length(g + o - f);
+    if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+  }
+  return f2 - f1;
+}
+
+float fbm3(vec3 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++){ s += a * hash31(floor(p)) ; p *= 2.02; a *= 0.5; }
+  return s;
+}
+`;
+const P3_CRACK_BODY = `
+vec3 q = vLocalPos * 0.22;                         // 裂纹尺度：约每 4–5 m 一个细胞
+q += (fbm3(vLocalPos * 0.35) - 0.5) * 0.6;          // FBM 扰动，裂纹弯曲如熔岩河
+float e = voronoiEdge(q);
+float core = 1.0 - smoothstep(0.0, 0.045, e);      // 裂纹中心
+float halo = 1.0 - smoothstep(0.0, 0.090, e);      // 热晕
+float region = crackRegionWeight(vLocalPos);       // 肩胸 1.0 … 头部 0.5
+
+float pulseHz = uEnraged > 0.5 ? 1.2 : 0.6;         // HP < 10% 翻倍
+float pulse = 0.94 + 0.06 * sin(uTime * 6.2831853 * pulseHz);
+float peak  = uEnraged > 0.5 ? 3.0 : 2.6;
+
+vec3 crackCol = mix(vec3(1.0, 0.271, 0.0), vec3(1.0, 0.718, 0.012), core); // #FF4500 → #FFB703
+totalEmissiveRadiance += crackCol * (core * peak + halo * 0.35) * region * pulse * uCrackIntensity;
+// 裂纹处白玉变暗，形成焦边
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.07), halo * 0.55 * region);
+`;
+
+// baked = false：合并网格，vLocalPos = position；baked = true：独立节点，vLocalPos = aCrackPos
+function applyP3Crack(material, baked) {
+  material.userData.p3Crack = p3CrackUniforms;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, p3CrackUniforms);   // 绑定同一组 uniform 对象
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\n' + (baked ? P3_VERT_PARS_BAKED : P3_VERT_PARS_MERGED))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (baked ? 'vLocalPos = aCrackPos;' : 'vLocalPos = position;'));
+    shader.fragmentShader = P3_FRAG_DECL + P3_NOISE_FUNCS + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n' + P3_CRACK_BODY
+    );
+    // inkRim（P3：3.2 / 0.90 / 0.65）若同材质注入，插在 '#include <opaque_fragment>' 之前（M1 P0-3）。
+  };
+  material.customProgramCacheKey = () => (baked ? 'p3Crack_baked_v1' : 'p3Crack_v1');
+  material.needsUpdate = true;
+  return material;
+}
+```
+
+`P3_NOISE_FUNCS` 为下方 `hash31` / `voronoiEdge` / `fbm3` 三个函数；`P3_CRACK_BODY` 为「在 emissivemap_fragment 之后」注释下面的裂纹主体。分区阈值按 §1.4.2 比例推定（躯干长 30 m、腿长 13 m、头在 `+Z` 前方、角在头上方）；若实际建模比例不同，只按模型实测范围等比调整阈值，四个权重值 1.0 / 0.6 / 0.5 / 0.8 不变。
 
 ```glsl
 // P3 白玉材质：MeshPhysicalMaterial + onBeforeCompile
@@ -651,11 +845,12 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 
 **受击与击破**：受击 6 颗火花，灯面出现短暂裂口亮线。击破：0.2 s 灯面从弹孔向外烧穿（溶解噪声沿 UV 扩散），骨架随后 0.3 s 侵蚀，合计 `uDissolve` 0.5 s；幽魂核心向上飘出 1.2 m 后化为一团墨烟；流苏在消散中继续飘动直到消失。击破粒子 ≤ 40。
 
-**绘制顺序**：外罩半透明，`renderOrder` 放在不透明妖兵之后、弹幕之前；外罩 `depthWrite = false`，核心先画。
+**绘制顺序**：外罩半透明，`renderOrder = 15`（不透明 0 与前景火星 14 之后、己方拖尾 20 之前），必须 < 敌弹墨环 40 且 < 预警线 50；外罩 `depthWrite = false`，核心先画。
 
 **InstancedMesh 与 LOD**
-- 同屏最多 3 只（B5、C3 各 ×2 为编排峰值，留 1）。
-- 每只独立 `Group`：骨架 + 灯盖 + 顶饰 + 底坠合并 1；外罩 1；核心 1；6 条流苏合并 1。每只 4 个 draw call，3 只 ≤ 12。也可用 `InstancedMesh` 把 3 只的同类部件合批，降到 4 个 draw call，首版可选。
+- 同屏池上限 **4** 只：B5、C3 各 ×2 为编排峰值；C2（`1:54–2:06`）灯笼鬼 ×2 与 C3（`2:02–2:12`）灯笼鬼 ×2 在 `2:02–2:06` 重叠，若 C2 的 2 只未被击破，同屏可达 4 只。4 个实例在加载期一次建满，战斗中不扩容、不新建对象。
+- 每只独立 `Group`：骨架 + 灯盖 + 顶饰 + 底坠合并 1；外罩 1；核心 1；6 条流苏合并 1。每只 4 个 draw call。
+- **首版即启用 `InstancedMesh` 合批**：把 4 个池位的同类部件各合成 1 个 `InstancedMesh`（`uHitFlash` / `uDissolve` 走实例属性 `aHitFlash` / `aDissolve`），4 只合计仍为 **4** 个 draw call。不合批时 4 只 = 16，会使 C3 重叠峰值超过全场 120，因此不合批不作为首版方案。
 
 | LOD | 条件 | 做法 | 三角面/只 |
 |---|---|---|---|
@@ -669,8 +864,8 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 | 火鸦斥候 | 16 | ≈ 600 | 全批 **2**（`InstancedMesh`） |
 | 焦岩牛头兵 | 4 | ≈ 3,000 | ≤ 6（或顶点 shader 挥斧后 2–3） |
 | 炼丹火炉精 | 3 | ≈ 4,600 | ≤ 15 |
-| 业火灯笼鬼 | 3 | ≈ 1,100 | ≤ 12 |
-| 合计最坏 | 26 | ≈ 38,700 | **≤ 35**，目标 ≤ 25（对应 VFX §5.1「角色与敌人 ≤ 25」时，需启用灯笼鬼与牛头兵的合批选项） |
+| 业火灯笼鬼 | 4 | ≈ 1,100 | 合批 **4**（`InstancedMesh`，4 只合计） |
+| 合计最坏 | 27 | ≈ 39,800 | **≤ 27**（火鸦 2 + 牛头 6 + 火炉 15 + 灯笼 4，灯笼鬼已合批）；若牛头兵也合批可降到 ≤ 24 |
 
 ---
 
@@ -678,13 +873,13 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 
 ### 3.1 全场景同屏最坏情况预算
 
-最坏情况取两种：① 中段高潮 B5（火鸦 ×10 + 牛头兵 ×2 + 灯笼鬼 ×2）+ 主角；② Boss P2（6 面战旗）+ 主角 + 弹幕峰值。
+最坏情况取四种：① 中段高潮 B5（火鸦 ×10 + 牛头兵 ×2 + 灯笼鬼 ×2）+ 主角；② 第三幕 C1（火炉精 ×2 + 牛头兵 ×2 + 火鸦 ×4）+ 主角；③ 第三幕 C3（火炉精 ×1 + 牛头兵 ×2 + 火鸦 ×4 + 灯笼鬼 ×2），并计入 C2 残留灯笼鬼 ×2 的重叠（`2:02–2:06`，灯笼鬼同屏 4）；④ Boss P2（6 面战旗）+ 主角 + 弹幕峰值。
 
 | 类别 | 预算（VFX §5.1 拆分） | 本文目标 | 说明 |
 |---|---|---|---|
 | 场景不透明（地形 / 古建合并后） | ≤ 35 | ≤ 35 | |
 | 主角 | 计入角色与敌人 ≤ 25 | ≤ 12 | 主角返修规范 |
-| 妖兵 | 同上 | ≤ 13（合批后）；未合批 ≤ 23 | 火鸦 2 + 牛头 3–6 + 灯笼 4–8 |
+| 妖兵 | 同上 | ≤ 27（火鸦 2 + 牛头 6 + 火炉 15 + 灯笼 4，灯笼鬼合批）；牛头兵也合批时 ≤ 24 | 含炼丹火炉精 ≤ 15。Boss 段妖兵已撤离，Boss 段不叠加妖兵 |
 | Boss | 同上 | P1 ≤ 16，P2 ≤ 18，P3 ≤ 14 | 与妖兵不同时出现：Boss 降临前 C3 波已结束或撤离 |
 | 角色与敌人小计 | ≤ 25 | 允许 Boss 段 ≤ 30，超出部分从「其余 ≤ 20」中调剂 | 见下方合计 |
 | 体积云 | ≤ 4 | ≤ 4 | |
@@ -697,12 +892,15 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 | **合计** | **≤ 120** | **≤ 120** | |
 
 最坏情况估算：
-- B5：场景 35 + 主角 12 + 妖兵（火鸦 2 + 牛头 6 + 灯笼 8 = 16）+ 云 4 + 弹幕 4 + 粒子 8 + 拖尾 6 + 后处理 6 + UI 12 + 其余 10 ≈ **113**。
+- B5：场景 35 + 主角 12 + 妖兵（火鸦 2 + 牛头 6 + 灯笼 8 = 16，灯笼按未合批上界计；合批后灯笼 4，合计约 109）+ 云 4 + 弹幕 4 + 粒子 8 + 拖尾 6 + 后处理 6 + UI 12 + 其余 10 ≈ **113**。
+- C1：场景 35 + 主角 12 + 妖兵（火鸦 2 + 牛头 6 + 火炉 10 = 18）+ 云 4 + 弹幕 4 + 粒子 8 + 拖尾 6 + 后处理 6 + UI 12 + 其余 10 ≈ **115**。
+- C3（含 C2 残留，灯笼鬼 4 只合批）：场景 35 + 主角 12 + 妖兵（火炉 5 + 牛头 6 + 火鸦 2 + 灯笼 4 = 17）+ 云 4 + 弹幕 4 + 粒子 8 + 拖尾 6 + 后处理 6 + UI 12 + 其余 10 ≈ **114**。灯笼鬼若不合批，4 只 = 16，合计约 126 > 120，因此必须合批。
+- C1 与 C2 重叠（`1:54–1:58`，火炉 ×2 + 牛头 ×4 + 火鸦 ×10 + 灯笼 ×2）：妖兵 2 + 6 + 10 + 4 = 22（灯笼合批），合计约 **119**；灯笼不合批为 8，合计约 123 > 120。
 - Boss P2：场景 35 + 主角 12 + Boss 18 + 云 4 + 弹幕 4 + 粒子 8 + 拖尾 6 + 后处理 6 + UI 12 + 其余 10 ≈ **115**。
 - P1 破甲碎块飞散峰值：Boss 18，合计约 **115**。
 - 变形遮罩期间：两套形态不同时可见，draw call 不叠加；粒子增加但 draw call 不变。
 
-三角面：全场 ≤ 1.2 M。Boss ≤ 18,000，妖兵最坏 ≈ 39,000，主角 ≤ 6,500，其余为场景与云。
+三角面：全场 ≤ 1.2 M。Boss ≤ 18,000，妖兵最坏 ≈ 39,800（16×600 + 4×3,000 + 3×4,600 + 4×1,100），主角 ≤ 6,500，其余为场景与云。
 
 帧率：1080p 稳定 ≥ 60 FPS，1% Low ≥ 45 FPS，单帧 GPU ≤ 14.5 ms，像素比上限 1.5。战斗中 0 次新建 GPU 资源，GC 峰值 < 2 ms。
 
@@ -710,14 +908,14 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 
 | 优先级 | 内容 | 理由 |
 |---|---|---|
-| **P0** | 接 PMREM 环境图 + 全部对象挂 inkRim；去掉任何方块 / 纯色占位 | 直接决定是否触发红线 1 |
+| **P0** | 接 PMREM 环境图 + 全部对象挂 inkRim（注入 `#include <opaque_fragment>` 之前，M1 P0-3）；去掉任何方块 / 纯色占位 | 直接决定是否触发红线 1 |
 | **P0** | 三阶段形态预构建池化，变形期间不新建几何；P2 为 6 面青铜八卦烈火战旗 | 防 GC 卡顿；造型对齐锁定概念 |
 | **P0** | 双肩肩甲独立 Mesh + 独立 Hitbox + 三态切换（完好 / 受损 / 断口） | 部位破坏是 P1 核心玩法 |
 | **P0** | P3 白玉 + 熔岩裂纹 shader，体长 45 m，HP < 10% 脉动翻倍 | P3 是标杆关视觉高潮 |
 | **P1** | 四妖兵轮廓精修、发射挂点、火鸦 `InstancedMesh` 振翅 | 前两幕画面密度最高 |
 | **P1** | 各阶段 draw call 合并达标 | 60 FPS |
 | **P1** | 实例属性 `aHitFlash` / `aDissolve`，避免整批闪白 | 打击感与可读性 |
-| **P2** | LOD 两档、避水兽虚影水墨细节、鬃毛火焰细节、灯笼流苏破损边缘 | 锦上添花，不影响红线判定时可后置 |
+| **P2** | LOD 两档、避水兽虚影水墨细节、鬃毛火焰细节、灯笼流苏破损边缘 | 首版仍须交付并闭环；本表只表示施工先后，不代表可跳过 |
 
 ### 3.3 Boss 验收清单（10 项）
 
@@ -725,7 +923,7 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 |---|---|---|---|---|
 | B1 | P1 剪影与特征 | 14 m 重甲牛王：弯角、鼻环、灼金双目、黑曜兽面胸甲、双肩巨大赤铜兽首肩甲、16 m 混铁棍两端鎏金箍、脚下避水金睛兽虚影，对照 `boss-bull-king-p1p2.png` 左半幅可一一指出 | 方块拼装、缺肩甲兽首、缺鼻环、棍无金箍、无避水兽 | P0 |
 | B2 | 肩甲独立性 | `ShoulderArmorL/R` 为独立 Mesh，各有独立 Hitbox，各 2,800 HP；打肩甲只扣肩甲血，不扣本体 36,000 | 肩甲与身体合并；打肩甲扣本体血 | P0 |
-| B3 | 肩甲三态 | HP < 50% 出现熔岩裂纹 + 黑烟并播一次 SFX_BOSS_ARMOR_CRACK；破甲时顿帧 50 ms、闪白 3 F、预切 5–7 块飞散、冲击环 12 m、露出焦黑断口并持续火星 / 电弧、踉跄 1.8 s | 肩甲直接消失；无裂纹过渡；运行时切割；无断口 | P0 |
+| B3 | 肩甲三态 | HP ≤ 50%（部位 HP ≤ 1,400）出现熔岩裂纹 + 黑烟并播一次 SFX_BOSS_ARMOR_CRACK；破甲时顿帧 50 ms、闪白 3 F、预切 5–7 块飞散、冲击环 12 m、露出焦黑断口并持续火星 / 电弧、踉跄 1.8 s | 肩甲直接消失；无裂纹过渡；运行时切割；无断口 | P0 |
 | B4 | 破甲玩法反馈 | 破左肩后下一次 P1-A 外层 9 → 6 枚；破右肩后 P1-C 角距 20° → 28°；+10,000 与大补给；未破肩甲在 P2 变形中碎落且不加分 | 弱化未生效或立即回收已发射的弹 | P1 |
 | B5 | P1 → P2 变形 | 1.8 s；火雾遮罩最浓时切换显隐；无两形态同框、无空帧；战斗中无新建几何 | 硬切；变形瞬间卡顿；时长不是 1.8 s | P0 |
 | B6 | P2 造型 | 烈焰魔尊：碎甲露出赤红熔岩肌理胸膛，双角暴涨 1.6 倍为赤金雷角并缠闪电，背后扇形 6 面燃烧青铜八卦烈火战旗；无芭蕉扇 | 战旗数量不是 6；出现芭蕉扇；胸膛整体橙色亮块看不出裂纹 | P0 |
@@ -745,16 +943,17 @@ inkRim：`uRimPower` 3.6，`uInkStrength` 0.65，`uGoldStrength` 0.80。半透�
 | E5 | 灯笼鬼轮廓 | 六角赤金宫灯，半透明灯面，深色骨架，幽魂发光核心，破损墨色流苏摆动；半透明外罩仍有暗墨轮廓 | 不透明方盒；无核心；流苏僵直 | P1 |
 | E6 | 材质与 inkRim | 四种妖兵都有 PBR 层次（金属 / 粗糙度 / 凹凸）+ 各自 inkRim 参数 + 自发光细节；金属不发灰 | 纯色塑料；无边缘光 | P0 |
 | E7 | 受击与击破 | 受击闪白 50 ms（3 F）；击破 `uDissolve` 火鸦 0.35 s、牛头 0.55 s、灯笼 0.5 s、火炉 0.9 s，并有各自特色（水墨火星 / 岩块掉落 / 炉盖弹飞 / 核心飘出化墨烟） | 直接消失；闪白时长不对；火炉炉盖不弹飞 | P1 |
-| E8 | 妖兵性能与 LOD | `Z < -65 m` 切换 LOD1；妖兵 draw call 合批后 ≤ 13，未合批 ≤ 23；全场 ≤ 120 draw call，1080p ≥ 60 FPS | LOD 切换明显跳变；超预算 | P2 |
+| E8 | 妖兵性能与 LOD | `Z < -65 m` 切换 LOD1；妖兵 draw call ≤ 27（火鸦 2 + 牛头 6 + 火炉 15 + 灯笼 4，灯笼鬼合批）；全场 ≤ 120 draw call，1080p ≥ 60 FPS | LOD 切换明显跳变；超预算 | P2 |
 
 ### 3.5 交付记录
 
 第一版截图落地后，研发随截图附一份记录：
 1. P1、P2、P3 各自的 draw call 与三角面（只渲染 Boss 时读取）。
 2. 四种妖兵各自的 draw call、三角面、同屏峰值数量、是否使用 `InstancedMesh`。
-3. B5 波与 Boss P2 两个最坏场景的全场 draw call、三角面、平均 FPS 与 1% Low。
+3. B5 波、C1、C3（含 C2 残留灯笼鬼的 `2:02–2:06` 重叠）与 Boss P2 四个最坏场景的全场 draw call、三角面、平均 FPS 与 1% Low；其中 C3 重叠窗口必须附记录。
 4. 是否已设置 `scene.environment`。
 5. 变形期间是否有 `new Geometry` / `new Material`（可用性能面板的 GC 记录佐证）。
+6. 首次加载、P1 肩甲受损态、P3 显形态的 Console 截图，`THREE.WebGLProgram: Shader Error` 必须为 0。
 
 ---
 

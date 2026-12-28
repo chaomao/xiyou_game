@@ -53,7 +53,7 @@ SceneRoot
 
 ### 0.2 与既有文档的两处取舍（必须按本节执行）
 
-1. **前景火星与烟缕的 renderOrder。** VFX §1.5 与 §3.3 把「前景火星与烟缕」写在 renderOrder **80**，位于敌弹墨环 40、敌弹发光 41、预警线 50、大招 70 之后。按这个值，前景火星会画在敌弹和预警线上面，直接违反红线 3。本规范把环境层全部压到敌弹之下：**远景云 8、中景云 10、前景烟缕 12、前景火星 14**，全部 < 20（己方拖尾）< 40（敌弹）。环境层不使用 80。其余槽位保持 VFX §1.5 原值。建议研发同步修订 VFX §1.5 的 80 一行，改为 12 / 14。
+1. **前景火星与烟缕的 renderOrder。** VFX §1.5 与 §3.3 把「前景火星与烟缕」写在 renderOrder **80**，位于敌弹墨环 40、敌弹发光 41、预警线 50、大招 70 之后。按这个值，前景火星会画在敌弹和预警线上面，直接违反红线 3。本规范把环境层全部压到敌弹之下：**远景云 8、中景云 10、前景烟缕 12、前景火星 14**，全部 < 20（己方拖尾）< 40（敌弹）。环境层不使用 80。其余槽位保持 VFX §1.5 原值，但保险大招主体按 M1-P1-06 锁定为 renderOrder **35**（低于敌弹墨环 40），不再使用 70。建议研发同步修订 VFX §1.5 的 80 一行，改为 12 / 14。
 2. **云的近距淡出。** VFX §3.3 写「相机距离 < 8 m 开始淡出，< 3 m 完全透明」。穿行云海时，8 m 外的大卡片仍会糊住中央走廊。本规范把**开始淡出提前到 18 m**，**完全透明仍为 3 m**，即 `nearFade = smoothstep(3.0, 18.0, vCamDist)`。这是比原值更严格的可读性约束，不放宽任何既有上限。
 
 ---
@@ -208,22 +208,35 @@ export function applyEnvTransition(tr: EnvTransition, dt: number, rig: EnvRig) {
 }
 ```
 
+天穹、体积云、熔岩三段自定义材质一律用 `ShaderMaterial` 且 `glslVersion: THREE.GLSL3`，片元开头声明 `precision highp float;` 与 `out vec4 fragColor;`，uniform、varying 与函数定义放在全局，下面各段「核心」代码放进 `void main()`；禁止 `#version 300 es`，禁止 `RawShaderMaterial`（M1 P0-2）。
+
 天穹 shader 核心：
 
 ```glsl
 // sky.frag
+precision highp float;
+out vec4 fragColor;
+precision highp sampler3D;
+uniform sampler3D uNoise3D;
+float fbm(vec3 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * texture(uNoise3D, p).r; p *= 2.02; a *= 0.5; }
+  return s;
+}
+void main() {
 float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
 vec3 col = mix(uHorizon, uMid, smoothstep(0.42, 0.62, h));
 col = mix(col, uZenith, smoothstep(0.62, 0.95, h));
 // 落日云隙：低频 FBM 调制的暖亮区，限制在地平线附近
 float glow = smoothstep(0.55, 1.0, dot(normalize(vDir), uSunDir)) ;
-float band = fbm(vDir.xz * 2.0 + uTime * 0.005);
+float band = fbm(vec3(vDir.xz * 2.0 + uTime * 0.005, 0.0));
 col += vec3(1.0, 0.718, 0.012) * glow * band * 0.35;   // #FFB703
 // 暮云：中天附近的绛紫云纹
-float dusk = fbm(vDir.xy * 3.0 - uTime * 0.003);
+float dusk = fbm(vec3(vDir.xy * 3.0 - uTime * 0.003, 0.0));
 col = mix(col, uMid, dusk * 0.25 * smoothstep(0.5, 0.8, h));
 col *= uBgDim;
 fragColor = vec4(col, 1.0);
+}
 ```
 
 ---
@@ -263,7 +276,7 @@ farRange.position.y = camera.position.y * (1 - 0.08);
 
 **症状。** 牌坊是四个方柱加一块平板；屋顶没有飞檐；吊桥是直线；巨鼎没有三足和纹带；材质是纯色，没有凹凸和边缘光。
 
-**根治：四个核心地标的程序化部件清单与合并配方。** 所有地标使用 `MeshStandardMaterial`，接入 PMREM 环境图（与主角返修规范同一张程序化环境），并挂 inkRim：古建 `uRimPower` 2.6，`uInkStrength` 0.80，`uGoldStrength` 0.60，金边 `#FFB703`，墨线 `#120B18`。
+**根治：四个核心地标的程序化部件清单与合并配方。** 所有地标使用 `MeshStandardMaterial`，接入 PMREM 环境图（与主角返修规范同一张程序化环境），并挂 inkRim：古建 `uRimPower` 2.6，`uInkStrength` 0.80，`uGoldStrength` 0.60，金边 `#FFB703`，墨线 `#120B18`。地标 inkRim 的 `onBeforeCompile` 只允许在 `#include <opaque_fragment>` **之前**注入，禁止插在 `#include <lights_fragment_end>` 之后（M1 P0-3）。环境强度用 `material.envMapIntensity`，不使用 r160 不存在的 `scene.environmentIntensity`。
 
 | 地标 | 部件 | 几何 | 材质 | 合并后 draw call |
 |---|---|---|---|---|
@@ -310,6 +323,17 @@ farRange.position.y = camera.position.y * (1 - 0.08);
 
 ```glsl
 // cloud.frag 核心
+precision highp float;
+out vec4 fragColor;
+precision highp sampler3D;
+uniform sampler3D uNoise3D;
+uniform sampler2D uDepth;
+uniform float uCameraNear;
+uniform float uCameraFar;
+float linearDepth(float d) {
+  float z = d * 2.0 - 1.0;
+  return (2.0 * uCameraNear * uCameraFar) / (uCameraFar + uCameraNear - z * (uCameraFar - uCameraNear));
+}
 float hg(float cosT, float g) {
   float g2 = g * g;
   return (1.0 - g2) / (4.0 * 3.14159265 * pow(1.0 + g2 - 2.0 * g * cosT, 1.5));
@@ -320,6 +344,7 @@ float fbm(vec3 p) {
   return s;
 }
 
+void main() {
 vec3 q1 = vec3(vUv * uScale,        uTime * 0.020);
 vec3 q2 = vec3(vUv * uScale * 2.6 + 17.3, -uTime * 0.035);
 float d = (fbm(q1) * 0.75 + fbm(q2) * 0.35) * vShapeMask;
@@ -341,6 +366,7 @@ float nearFade = smoothstep(3.0, 18.0, vCamDist);
 float alpha = d * soft * nearFade * uOpacity;
 alpha *= mix(1.0, 0.35, vCenterMask);   // vCenterMask：投影落在中央 62%×68% 内为 1
 fragColor = vec4(col, alpha);
+}
 ```
 
 云的输出亮度不得触发大面积 Bloom：云本身 emissive 不单独抬高，银边靠光照项，Bloom 阈值仍为 0.85。
@@ -363,6 +389,21 @@ fragColor = vec4(col, alpha);
 
 ```glsl
 // lava.frag 核心
+precision highp float;
+out vec4 fragColor;
+precision highp sampler3D;
+uniform sampler3D uNoise3D;
+float fbm(vec3 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * texture(uNoise3D, p).r; p *= 2.02; a *= 0.5; }
+  return s;
+}
+vec2 rot(vec2 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+void main() {
 vec2 uvA = vUv * 1.0 + vec2(0.0, -uTime * 0.035) * uFlowDir;
 vec2 uvB = rot(vUv * 1.7, 0.4363) + vec2(0.0, uTime * 0.022) * uFlowDir; // 25°, 逆向
 float n = fbm(vec3(uvA, 0.0)) * 0.6 + fbm(vec3(uvB, 3.1)) * 0.4;
@@ -379,6 +420,7 @@ vec3 emissive = lava * crack * uCrackIntensity * pulse; // uCrackIntensity 2.6 ~
 vec3 col = crust * (1.0 - crack) + lava * crack * 0.35 + emissive;
 col *= uBgDim;
 fragColor = vec4(col, 1.0);
+}
 ```
 
 标定方法：在加载阶段渲染一张熔岩测试图，统计岩壳像素占比；若不在 55%–65%，调整 `uCrackLo` / `uCrackHi`。运行时不再标定。
@@ -415,7 +457,7 @@ fragColor = vec4(col, 1.0);
 |---|---|---|---|
 | 场景（地形 / 古建 / 熔岩，合并后） | ≤ 35 | 28 | 28 |
 | 主角 | ≤ 12 | 12 | 12 |
-| 妖兵 | 合批后 ≤ 13；未合批 ≤ 23 | 16（火鸦 2 + 牛头 6 + 灯笼 8，未合批） | 0 |
+| 妖兵 | ≤ 27（火鸦 2 + 牛头 6 + 火炉 15 + 灯笼 4；灯笼鬼池上限 4，强制 `InstancedMesh` 合批） | 16（火鸦 2 + 牛头 6 + 灯笼 8，未合批） | 0 |
 | Boss | P1 ≤ 16，P2 ≤ 18，P3 ≤ 14 | 0 | 18 |
 | 体积云 | ≤ 4 | 3 | 3 |
 | 弹幕墨环 + 发光 | ≤ 4 | 4 | 4 |
@@ -427,6 +469,16 @@ fragColor = vec4(col, 1.0);
 | **合计** | **≤ 120** | **105** | **107** |
 
 对照：Boss 规范按场景 35 估算，B5 为 113，Boss P2 为 115。本规范把场景压到 28，分别降到 **105** 与 **107**，余量 15 与 13。若场景实测达到硬上限 35，合计回到 113 / 115，仍 ≤ 120。P1 破甲碎块峰值 Boss 18，与 P2 同量级，不超过 107 + 0。
+
+补算第三幕（灯笼鬼同屏池上限 4，强制 `InstancedMesh` 合批，4 只合计 4 个 draw call）：
+
+| 场景 | 妖兵构成 | 场景 28 / 云 3 | 场景 35 / 云 4 |
+|---|---|---|---|
+| C1（`1:44–1:58`） | 火鸦 2 + 牛头 6 + 火炉 10 = 18 | 107 | 115 |
+| C3（`2:02–2:12`） | 火炉 5 + 牛头 6 + 火鸦 2 + 灯笼 8（未合批上界）= 21 | 110 | 118 |
+| C2 + C3 重叠（`2:02–2:06`，灯笼鬼 4 只，合批） | 火炉 5 + 牛头 6 + 火鸦 2 + 灯笼 4 = 17 | 106 | 114 |
+
+算法：非妖兵项在场景 28 / 云 3 时为 12 + 3 + 4 + 8 + 6 + 6 + 12 + 10 = 61，加妖兵；场景 35 / 云 4 时各项 +8。若灯笼鬼不合批，4 只 = 16，场景 35 / 云 4 时 C2 + C3 重叠为 114 − 4 + 16 = 126 > 120，因此灯笼鬼必须合批。合批后所有组合均 ≤ 120。提审记录附 C3 重叠窗口的 `renderer.info.render.calls`。
 
 粒子：
 
@@ -460,7 +512,7 @@ fragColor = vec4(col, 1.0);
 | 41 | 敌方弹幕发光 | 既有 |
 | 50 | 预警线、锁定框 | 既有 |
 | 60 | 受击火花、击破消散、擦弹火花 | 既有 |
-| 70 | 保险大招主体 | 既有 |
+| 35 | 保险大招主体（M1-P1-06 锁定，亮度上限线性空间 0.8） | 既有 |
 
 规则：环境、云、火焰、前景烟缕与火星全部 **< 40**，严格低于敌弹与预警线。环境层不使用 80。所有环境透明物体 `depthWrite = false`。
 
