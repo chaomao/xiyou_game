@@ -1,0 +1,16 @@
+{
+  "name": "xiyou-blade",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "build:win": "node tools/build.mjs win",
+    "qa": "node tools/qa.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "puppeteer-core": "^24.22.0",
+    "three": "^0.172.0"
+  }
+}

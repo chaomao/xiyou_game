@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>西游之刃</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="shortcut icon" href="./favicon.ico">
+<link rel="icon" href="./assets/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="./assets/icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="./icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="icon" href="./assets/icons/app-icon-256.png" sizes="256x256" type="image/png">
+<link rel="apple-touch-icon" href="./assets/icons/app-icon-256.png">
+<link rel="preload" href="./assets/fonts/MaShanZheng-Subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/ZCOOLXiaoWei-Subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/Cinzel-Subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/NotoSerifSC-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/NotoSansSC-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/title-keyart.png" as="image">
+<style>
+@font-face{font-family:"Ma Shan Zheng";src:url("./assets/fonts/MaShanZheng-Subset.woff2") format("woff2");font-display:block}
+@font-face{font-family:"ZCOOL XiaoWei";src:url("./assets/fonts/ZCOOLXiaoWei-Subset.woff2") format("woff2");font-display:block}
+@font-face{font-family:"Cinzel";src:url("./assets/fonts/Cinzel-Subset.woff2") format("woff2");font-display:block}
+@font-face{font-family:"Noto Serif SC";src:url("./assets/fonts/NotoSerifSC-Bold.woff2") format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:"Noto Sans SC";src:url("./assets/fonts/NotoSansSC-Medium.woff2") format("woff2");font-weight:500;font-display:block}
+html,body{margin:0;height:100%;background:#120B18;overflow:hidden;color:#f3e6c4}
+canvas#c{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#120B18;z-index:40;font:28px/1.4 "Ma Shan Zheng","Noto Serif SC",serif;letter-spacing:.4em;color:#e9c37a}
+#boot small{display:block;margin-top:18px;font:14px/1.6 "Noto Sans SC",sans-serif;letter-spacing:.2em;color:#c9b48a}
+</style>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<canvas id="inkfx"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="ink-feibai" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="3" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.9 0.25" numOctaves="2" seed="3" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="streak"/>
+    <feComposite in="d" in2="streak" operator="in"/>
+  </filter>
+  <filter id="ink-bleed">
+    <feGaussianBlur stdDeviation="1.2"/>
+    <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/>
+  </filter>
+</svg>
+<div id="boot">西游之刃<small>火焰山 · 熔岩云海</small></div>
+<script type="module" src="./dist/main.js"></script>
+</html>

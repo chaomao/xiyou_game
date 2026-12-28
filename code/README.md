@@ -1,96 +1,151 @@
-# 游戏源码
+# code/ 同步说明（GitHub 镜像）
 
-## 同步状态：源码尚未进入本仓库
+> 下面「西游之刃」一节起，是 Origin 工程自带的 `README.md` 原文。本节是同步到 GitHub 时补的说明。
 
-核对时间：2026-12-28 上午（UTC+8）。
+- **来源**：Origin 仓库 `mao-chao/tmp-31c41830d7e01275`，分支 `cursor/xiyou-web-m1-690d`，提交 `462e9991af7152276ecac8b43a552c4fad472136`。
+- **内容**：第一关「火焰山」网页版可玩精华段（M1 部分交付）。按 2026-12-28 用户新口径，只做网页版，不做 Windows `.exe`。`build/win/` 下的 Windows 壳源码是旧范围留下的文本文件，原样保留，不作为交付项。
+- **同步时间**：2026-12-28（UTC+8）。
 
-- 云端研发：`bc-10c49fbf-6cc1-5845-967d-4d135a3a690d`
-- 它的 Origin 草稿仓库：`mao-chao/tmp-31c41830d7e01275`
-- Origin 分支：只有 `main`
-- Origin 提交：只有 `be72a5c4144da2cea69da40d27d33bb1e56a339a`，说明为 Initialize project
-- 该提交的树里只有一个 59 字节的 `README.md`，内容是占位的 “New project / This repo was created by a Cursor cloud agent.”
-- 研发本地曾创建分支 `cursor/xiyou-blade-flagship-690d`，但 Origin 上没有这个分支。
-- 本机没有这份游戏源码的副本。研发操作记录里能看到文件路径和命令，但编辑内容没有保存在记录中，所以不能从记录还原源码。
-
-结论：**代码仍待云端研发推送。** 在源码进入 `code/` 之前，不要把本目录当成可构建的游戏工程。
-
-研发记录的最后时间是 2026-12-28 02:34（UTC+8），停在 Boss 截图重拍。早上已要求它继续。如果之后它把代码推到了 Origin 或本仓库，以更新后的提交为准，并在 `tasks/PROGRESS_LOG.md` 补记。
-
-## 从操作记录看到的工程结构
-
-工作目录是云端环境中的 `/agent/repos/tmp-31c41830d7e01275`。下列路径在其读写记录中出现过，不代表已经过质检，也不代表文件此刻仍完整。
-
-```
-index.html
-package.json
-.gitignore
-README.md
-src/main.js
-src/gfx/engine.js
-src/gfx/glsl.js
-src/world/world.js
-src/actor/heroes.js
-src/actor/foes.js
-src/actor/mesh.js
-src/game/play.js
-src/game/input.js
-src/game/kit.js
-src/game/waves.js
-src/game/boss-fight.js
-src/game/boss-patterns.config.js
-src/game/stage1-balance.config.js
-src/game/camera-rig.js
-src/game/rig-camera.config.js
-src/game/dispose.js
-src/fx/vfx.js
-src/fx/vfx.config.js
-src/audio/audio.js
-src/ui/ui.js
-src/ui/ui.css
-src/ui/svg-pack.js
-tools/build.mjs
-tools/serve.mjs
-tools/qa.mjs
-tools/shader-check.mjs
-tools/smoke.mjs
-tools/chrome.mjs
-tools/fps.mjs
-tools/shot.mjs
-tools/profile.mjs
-tools/debug-cam.mjs
-tools/real.mjs
-build/win/Xiyou.cs
-build/win/说明.txt
-build/win/icon.ico
-assets/fonts/          # 子集 woff2 与 OFL 说明
-assets/icons/          # favicon 与 app.ico
-assets/portraits/
-assets/svg/
-assets/ui/
-shots/
-dist/
-release/
-```
-
-技术路线：Three.js、WebGL2、自定义着色器、esbuild 打包。本地服务用 `node tools/serve.mjs`，端口由 `PORT` 指定，记录里用过 5400、5433、5444。自检打包用过：
+## 运行网页版
 
 ```bash
-npx esbuild src/main.js --bundle --format=esm --outfile=/tmp/xiyou-check.js --loader:.css=text --loader:.glsl=text --target=es2022
-node tools/qa.mjs
-node tools/build.mjs
+cd code
+npm install
+npm run dev
 ```
 
-Windows 壳源码是 `build/win/Xiyou.cs`，编译器记录里检查过 `mcs`。构建脚本会检查子集字体是否存在，缺字体时构建失败。这些命令来自研发过程，正式交付命令以源码入库后的 `package.json` 和 `tools/build.mjs` 为准。
+浏览器打开 `http://127.0.0.1:5400/`。
 
-## 源码到位后应补的说明
+离线网页成品：
 
-1. 安装与本地启动。
-2. 网页静态包输出目录。
-3. Windows `.exe` 构建命令和产物路径。
-4. `window.__XIYOU_QA__` 是否具备 `getState`、`selectHero`、`gotoBoss`、`triggerBomb`、`restart`。
-5. 当前对应的 Git 提交。
-6. 尚未关闭的质检项，链接到 `qa/reports/`。
+```bash
+npm run build
+python3 -m http.server 5455 --bind 127.0.0.1 --directory dist
+```
 
-## 验收截图
+## 未同步的二进制文件
 
-研发产物里有 `01-title-select.png` 至 `06-contact-sheet.png`。它们没有放进本仓库，哈希见 `art/ASSETS_MANIFEST.md`。这些图不是独立质检通过的证明。
+GitHub 写入接口只能写文本，下面 29 个二进制文件（字体、PNG、ICO）没有进入本仓库，仍在 Origin 上述提交里。**缺字体和图片时页面仍能启动，但字体会退回系统字体，头像、标题图、水墨遮罩和图标会缺失或 404。** 要完整复现，请从 Origin 取回这些文件，或用 `art/ASSETS_MANIFEST.md` 登记的同源素材补齐。
+
+- `assets/fonts/Cinzel-Subset.woff2 (9,508)`
+- `assets/fonts/MaShanZheng-Subset.woff2 (129,548)`
+- `assets/fonts/NotoSansSC-Medium.woff2 (135,468)`
+- `assets/fonts/NotoSerifSC-Bold.woff2 (195,248)`
+- `assets/fonts/ZCOOLXiaoWei-Subset.woff2 (113,220)`
+- `assets/icon.png (128,262)`
+- `assets/icons/app-icon-256.png (128,262)`
+- `assets/icons/app.ico (181,900)`
+- `assets/icons/favicon-32.png (2,635)`
+- `assets/icons/favicon-64.png (9,200)`
+- `assets/icons/favicon.ico (181,900)`
+- `assets/portraits/portrait-bailongma.png (192,178)`
+- `assets/portraits/portrait-bajie.png (205,117)`
+- `assets/portraits/portrait-shaseng.png (215,614)`
+- `assets/portraits/portrait-wukong.png (217,455)`
+- `assets/title-keyart.png (1,401,098)`
+- `assets/ui/ink-brush-reveal.png (38,450)`
+- `assets/ui/ink-mask-banner.png (35,694)`
+- `assets/ui/ink-mask-edge.png (1,024)`
+- `assets/ui/ink-mask-panel.png (22,757)`
+- `assets/ui/ink-mask-seal.png (12,713)`
+- `build/win/icon.ico (181,900)`
+- `build/win/icon.png (128,262)`
+- `favicon.ico (181,900)`
+- `icons/app-icon-256.png (128,262)`
+- `icons/app.ico (181,900)`
+- `icons/favicon-32.png (2,635)`
+- `icons/favicon-64.png (9,200)`
+- `icons/favicon.ico (181,900)`
+
+已同步的文本文件共 59 个（含本说明覆盖前的工程 README），相对路径与 Origin 一致。`package-lock.json` 约 47 KB，已同步。
+
+---
+
+# 西游之刃
+
+全 3D 自由飞行射击（《烛龙》式电影镜头与国风光影）× 彩京《战国之刃》街机内核。标杆关：**火焰山 · 熔岩云海**。
+
+本轮交付是**网页版可玩精华片段**：标题、选人、四主角、火焰山飞行战斗、蓄力、保险、牛魔王三阶段。按当前确认，只做网页版，不做 Windows `.exe`。
+
+## 打开网页版
+
+开发预览：
+
+```bash
+npm install
+npm run dev
+```
+
+浏览器打开 `http://127.0.0.1:5400/`。
+
+离线网页成品：
+
+```bash
+npm run build
+```
+
+产物在 `dist/` 与 `release/site/`。用任意静态服务器打开该目录即可，例如：
+
+```bash
+python3 -m http.server 5455 --bind 127.0.0.1 --directory dist
+```
+
+页面、字体、头像、图标都走相对路径，不依赖外部 CDN。`favicon.ico`、`icons/favicon-32.png`、`icons/favicon-64.png` 随包发布。
+
+## 本版已实现
+
+- 标题、选人、四主角：孙悟空、猪八戒、沙和尚、白龙马
+- 火焰山熔岩云海飞行、敌弹三层识别、擦弹、蓄力、近战、闪避、保险
+- 残机 / 元神生存、莲灯、结算评级
+- 牛魔王三阶段与部位破坏入口
+- `window.__XIYOU_QA__` 调试接口
+
+## 已知未完成
+
+- 四主角、牛魔王、妖兵仍是程序几何拼装，造型偏粗糙。美术精修规范已同步，留待下一轮，不阻塞本版交付。
+- 第三阶段吐息预警带仍会罩住白牛正面，弹幕可读性一般。
+- 本机无独显，SwiftShader 下 1080p 实测远低于 60 FPS；`qa-report.json` 记录了 DPR 1 与 1.5 的帧耗时。
+- 27 条必查清单里，仍有若干项缺少逐帧或结算页专项证据，需在后续轮次继续闭环。
+
+## 运行
+
+```bash
+npm install
+npm run dev          # http://127.0.0.1:5400/
+npm run build        # dist/ 网页成品（同时写入 release/site）
+npm run qa           # Puppeteer 流程、帧率、截图
+```
+
+调试参数：`?dev` 由 `G.run(n)` 推进；`?ch=select` / `?ch=play&hero=wukong`。
+
+页面全局：`W` 世界，`G` 调试手柄（`G.run` `G.qa.*` `G.info` `G.perf`）。
+
+## 操作
+
+| 动作 | 键鼠 | 手柄 |
+| --- | --- | --- |
+| 移动 | WASD，R/F 升降 | 左摇杆 |
+| 瞄准 | 鼠标 | 右摇杆 |
+| 射击 / 蓄力 | 左键（按住 ≥0.45s / ≥1.1s） | RT / X |
+| 近战 | 右键 | RB / Y |
+| 闪避 | Shift / Space | LB / A |
+| 保险 | Q / E / U / X | B / X / LT |
+| 暂停 | Esc / P | Start |
+
+中弹核心半径 **0.38m**（发光元神），擦弹圈 **1.8m**。残机默认 3。Lv2 及以上中弹或撞身降 1 级火力并掉落可回收灵珠，不扣残机；降级后无敌 1.0s。Lv1 中弹扣 1 残机并原地复活，复活无敌 2.0s，火力保持 Lv1。残机为 0 时再于 Lv1 中弹才阵亡。八戒护体成功时不降级、不扣残机。HUD 称残机与元神，莲灯数等于火力等级减 1。
+
+标准敌弹判定半径取 L1 内核乘 0.8：`0.55 × 0.30 × 0.8 = 0.132m`。Boss 招式弹使用手册给出的绝对判定半径 0.26m / 0.35m，算法仍是该弹自己的判定，不把色晕外圈算进内核。
+
+飞行阻尼使用帧率无关指数平滑 `v = vTarget + (v - vTarget) * exp(-lambda * dt)`。松手后目标回到巡航速度，lambda = 26，0.12s 内操控速度降到松手前的 5% 以下。沙僧按住时 lambda = 18，其余主角 14，松手同样用 26。关卡走廊仍以 6 m/s 推进。标杆关不设独立聚焦键，也不做低速聚焦；Shift / Space 只闪避，LT 只放保险。
+
+低画质按固定顺序降级：DPR 上限 1.0，MSAA 4 降到 0，云卡片 72 降到 40 且 FBM 4 层降到 3 层，关闭径向模糊与面板 backdrop-filter，前景火星减半。Bloom 与 ACES 保持开启。
+
+暂停菜单可分别调节主音量、配乐、音效、界面与环境，设置会保存在本地。
+
+## 目录
+
+- `src/gfx` HDR、GGX PBR、阴影、Bloom、ACES 调色
+- `src/world` 火焰山四层纵深：火星、体积云、古建熔岩瀑、远山
+- `src/actor` 四主角与牛魔王三阶段
+- `src/game` 飞行、弹幕、部位破坏、Rank
+- `tools` 开发服务、网页打包、QA

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="B">
+  <title>seal-b</title>
+  <defs>
+    <linearGradient id="seal-b-ink" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#A62626"/>
+      <stop offset="0.55" stop-color="#A62626"/>
+      <stop offset="1" stop-color="#7C1B1B"/>
+    </linearGradient>
+    <radialGradient id="seal-b-press" cx="0.42" cy="0.38" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#3A0606" stop-opacity="0.22"/>
+    </radialGradient>
+    <filter id="seal-b-distress" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="13" result="seal-b-warpnoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="seal-b-warpnoise" scale="2.6" xChannelSelector="R" yChannelSelector="G" result="seal-b-warped"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.11 0.14" numOctaves="4" seed="24" result="seal-b-grain"/>
+      <feColorMatrix in="seal-b-grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  14 0 0 0 -4.7" result="seal-b-grainmask"/>
+      <feComposite in="seal-b-warped" in2="seal-b-grainmask" operator="in" result="seal-b-grained"/>
+      <feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="2" seed="36" result="seal-b-fine"/>
+      <feColorMatrix in="seal-b-fine" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  9 0 0 0 -1.0" result="seal-b-finemask"/>
+      <feComposite in="seal-b-grained" in2="seal-b-finemask" operator="in"/>
+    </filter>
+    <mask id="seal-b-voidmask" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/>
+      <rect x="22" y="22" width="16" height="16" fill="#000" transform="rotate(45 30 30)"/>
+      <rect x="218" y="22" width="16" height="16" fill="#000" transform="rotate(45 226 30)"/>
+      <rect x="22" y="218" width="16" height="16" fill="#000" transform="rotate(45 30 226)"/>
+      <rect x="218" y="218" width="16" height="16" fill="#000" transform="rotate(45 226 226)"/>
+      <path d="M69.7 36.5 L67.9 32.5 L70.1 28.9 L73.3 30.7 L73.1 35.4 L69.7 36.5 Z" fill="#000" opacity="0.8"/>
+      <path d="M194.7 81.2 L190.5 84.1 L185.9 81.5 L187.4 76.9 L192.9 76.7 L194.7 81.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M168.9 64.4 L162.5 66.9 L157.2 63.4 L160.2 58.6 L167.5 59.3 Z" fill="#000" opacity="0.8"/>
+      <path d="M201.8 35 L197.4 36.4 L195.2 31 L198.1 26.3 L202.2 28.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M47.3 232.1 L47.9 226.9 L54.9 225.7 L58.6 230.2 L53.9 234.1 L47.3 232.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M143.7 97.3 L142.1 91 L149 87.8 L155 92.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M41.2 186.2 L35 188.9 L29.6 185.5 L32.4 180.7 L39.6 181.2 L41.2 186.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M13 232.9 L17 230.3 L24.4 231 L24.9 234.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M203.3 42.7 L196.8 39.6 L198.9 34.1 L206.6 33.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M223.4 227.8 L217.7 229.1 L213.4 226.7 L216.6 223.8 L222.8 224.5 L223.4 227.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M176.5 19.5 L172.1 20.5 L169.2 18.1 L171.9 15.6 L176.3 16.5 L176.5 19.5 Z" fill="#000" opacity="0.8"/>
+      <path d="M157.5 28.6 L155.5 32 L152.8 30.3 L153.1 25.7 L155.9 24.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M123.4 235.4 L126.5 233.2 L132.9 233.6 L133.7 236.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M91.5 141 L88.3 142.1 L86.4 138.8 L88.5 135.6 L91.6 137 Z" fill="#000" opacity="0.8"/>
+      <path d="M28.3 214.4 L25.6 211.3 L26.2 205.4 L29.4 204.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M161.2 181.8 L163 178.8 L168.2 178.9 L169.7 181.9 L165.4 183.7 L161.2 181.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M220.9 229.8 L215 232.7 L208.7 230.2 L210.7 225.8 L218.2 225.5 L220.9 229.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M52.7 238.9 L48 238.6 L47.1 235.2 L51.2 233.5 L54.7 235.8 L52.7 238.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M230.9 228.5 L231.2 225.9 L238.1 225.3 L242.1 227.4 L237.7 229.4 Z" fill="#000" opacity="0.8"/>
+      <path d="M94.1 234.7 L88.5 234.4 L87.1 230 L91.8 227.5 L96.2 230.4 Z" fill="#000" opacity="0.8"/>
+      <path d="M184.4 62.8 L182 65.9 L179.5 63.2 L180.3 58.4 L183.3 58.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M24.6 111.4 L25.8 108.3 L32.9 107.9 L36 110.7 L30.9 112.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M219.4 236.7 L215.9 238.2 L213.3 235.6 L215.1 232.4 L218.9 233 L219.4 236.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M228.1 82.4 L226 77.2 L232.7 74.3 L238.9 77.6 L236.1 82.6 Z" fill="#000" opacity="0.8"/>
+      <path d="M35.5 189.7 L30.1 191.6 L23.1 190.4 L24.3 187.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M235.8 94.3 L232.3 91 L234.5 86.9 L239.4 87.6 L240.2 92.1 Z" fill="#000" opacity="0.8"/>
+      <path d="M120.3 37.9 L117.2 35.2 L117.9 29.9 L121.6 29.3 L123.1 34.2 L120.3 37.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M220.4 234.5 L213.9 235.6 L210.7 230.7 L215.2 226.6 L221.2 229 L220.4 234.5 Z" fill="#000" opacity="0.8"/>
+    </mask>
+  </defs>
+  <g transform="rotate(-2 128 128)" filter="url(#seal-b-distress)" mask="url(#seal-b-voidmask)">
+    <path d="M224 22 L226.6 22.3 L229 23.3 L231.1 24.9 L232.7 27 L233.7 29.4 L234 32 L234 224 L233.7 226.6 L232.7 229 L231.1 231.1 L229 232.7 L226.6 233.7 L224 234 L32 234 L29.4 233.7 L27 232.7 L24.9 231.1 L23.3 229 L22.3 226.6 L22 224 L22 32 L22.3 29.4 L23.3 27 L24.9 24.9 L27 23.3 L29.4 22.3 L32 22 Z M216 34 L217.6 34.2 L219 34.8 L220.2 35.8 L221.2 37 L221.8 38.4 L222 40 L222 216 L221.8 217.6 L221.2 219 L220.2 220.2 L219 221.2 L217.6 221.8 L216 222 L40 222 L38.4 221.8 L37 221.2 L35.8 220.2 L34.8 219 L34.2 217.6 L34 216 L34 40 L34.2 38.4 L34.8 37 L35.8 35.8 L37 34.8 L38.4 34.2 L40 34 Z" fill="url(#seal-b-ink)" fill-rule="evenodd"/>
+    <path d="M70 60 L146 60 L170 66 L184 80 L186 96 L178 112 L162 122 L180 132 L190 148 L190 168 L178 186 L152 196 L70 196 Z M96 82 L142 82 L156 90 L158 100 L148 110 L96 110 Z M96 136 L148 136 L162 146 L163 162 L150 174 L96 174 Z" fill="url(#seal-b-ink)" fill-rule="evenodd"/>
+    <path d="M224 22 L226.6 22.3 L229 23.3 L231.1 24.9 L232.7 27 L233.7 29.4 L234 32 L234 224 L233.7 226.6 L232.7 229 L231.1 231.1 L229 232.7 L226.6 233.7 L224 234 L32 234 L29.4 233.7 L27 232.7 L24.9 231.1 L23.3 229 L22.3 226.6 L22 224 L22 32 L22.3 29.4 L23.3 27 L24.9 24.9 L27 23.3 L29.4 22.3 L32 22 Z" fill="url(#seal-b-press)"/>
+  </g>
+</svg>

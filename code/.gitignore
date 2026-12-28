@@ -1,0 +1,8 @@
+node_modules/
+release/
+dist/
+shots/
+.venv/
+*.log
+.DS_Store
+assets/src-fonts/
