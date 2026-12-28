@@ -3,10 +3,10 @@
 
 | 项 | 内容 |
 |---|---|
-| 审查时间 | 2026-12-28 09:32（Asia/Shanghai，UTC+8） |
-| 缺陷统计 | **P0 = 2 条 ｜ P1 = 6 条 ｜ P2 = 7 条** |
+| 审查时间 | 2026-12-28 09:38（Asia/Shanghai，UTC+8），已纳入环境规范复核 |
+| 缺陷统计 | **P0 = 6 条 ｜ P1 = 9 条 ｜ P2 = 9 条**（其中环境规范新增 ENV-P0 × 4、ENV-P1 × 3、ENV-P2 × 2） |
 | 总结论 | **REJECT — 需先纠偏再发研发** |
-| 审查对象 | `/workspace/xiyou-art/hero-3d-model-fix-spec.md`（796 行）、`/workspace/xiyou-art/boss-and-enemies-3d-fix-spec.md`（765 行），均已全文读取 |
+| 审查对象 | `/workspace/xiyou-art/hero-3d-model-fix-spec.md`（796 行）、`/workspace/xiyou-art/boss-and-enemies-3d-fix-spec.md`（765 行）、`/workspace/xiyou-art/environment-3d-fix-spec.md`（516 行，43 KB），均已全文读取 |
 | 对照文档 | `/workspace/xiyou-blade-bible.md`、`/workspace/xiyou-qa-checklist.md`、`/workspace/qa-reports/m1-must-check.md`、`/workspace/qa-reports/m1-manual-review-sheet.md`、`/workspace/xiyou-art/vfx-shader-and-bullet-spec.md`、`/workspace/xiyou-art/hero-3d-rig-and-animation-spec.md`、`/workspace/xiyou-art/stage1-wave-and-balance-table.md`，另核对 `boss-bull-king-attack-patterns.md` 的预警时长 |
 | 实测环境 | Three.js r160（`/workspace/qa-spec-audit/node_modules/three`）+ headless Chrome（SwiftShader WebGL2），脚本与页面在 `/workspace/qa-model-fix-audit/` |
 
@@ -54,6 +54,58 @@
   - 提审时附 P1 肩甲受损态与 P3 的 Console 截图，Shader Error 必须为 0。
 
 ---
+
+
+### ENV-P0-01 ｜ P0 ｜ 天穹、体积云、熔岩三段核心都写 `fragColor`，但没有声明 `out vec4 fragColor`
+
+- **证据**：`environment-3d-fix-spec.md` L226（sky）、L343（cloud）、L381（lava）均写 `fragColor = vec4(...)`。全文检索不到 `out vec4 fragColor`、`precision highp float`、`glslVersion`。锁定口径 M1 P0-2：自定义材质用 `ShaderMaterial` 且 `glslVersion: THREE.GLSL3`，源码禁止 `#version`。VFX 弹幕片元 L97–106 的写法是先 `precision highp float` 再 `out vec4 fragColor`。
+- **实测（Three r160 / WebGL2）**：三段按原文放进 `ShaderMaterial` + `THREE.GLSL3`，片元日志均为 `'fragColor' : undeclared identifier`。Three r160 不会替 `ShaderMaterial` 自动声明这个输出。补上 `out vec4 fragColor;` 之后，这一条错误消失，但下面三条函数/精度错误仍在。
+- **唯一建议口径**：三段片元开头统一写：
+  ```glsl
+  precision highp float;
+  out vec4 fragColor;
+  ```
+  材质必须是 `ShaderMaterial` 且 `glslVersion: THREE.GLSL3`。禁止 `#version 300 es`，禁止改走 `RawShaderMaterial`。
+
+### ENV-P0-02 ｜ P0 ｜ 天穹调用 `fbm(vec2)`，全文只定义了云的 `fbm(vec3)`
+
+- **证据**：环境规范 L220 `float band = fbm(vDir.xz * 2.0 + uTime * 0.005);`，L223 `float dusk = fbm(vDir.xy * 3.0 - uTime * 0.003);`。`vDir.xz` 与 `vDir.xy` 都是 `vec2`。唯一的 `fbm` 定义在云核心 L317：`float fbm(vec3 p)`。天穹片段没有自己的 `fbm`。
+- **实测**：r160 GLSL3 下，在已声明 `out vec4 fragColor` 后仍报 `'fbm' : no matching overloaded function found`（两处）。把两处调用改成 `fbm(vec3(vDir.xz * 2.0 + uTime * 0.005, 0.0))` 与 `fbm(vec3(vDir.xy * 3.0 - uTime * 0.003, 0.0))`，并保留 `fbm(vec3)` 后，天穹片元编译通过。
+- **唯一建议口径**：天穹不要调用 `vec2` 重载。两处改为传入 `vec3`，第三分量写 `0.0`，并在 `sky.frag` 内给出与云相同的 `float fbm(vec3 p)` 定义。
+
+### ENV-P0-03 ｜ P0 ｜ 体积云 `sampler3D` 没有精度，且 `linearDepth` 未定义
+
+- **证据**：云核心 L317–318 使用 `texture(uNoise3D, p)`，L338 `float sceneZ = linearDepth(texture(uDepth, vScreenUv).r);`。全文没有 `uniform sampler3D` 的精度声明，也没有 `linearDepth` 的函数定义。VFX 云片段 L430 同样调用 `linearDepth`，同样没有给出定义，不能当作已提供。
+- **实测**：r160 的着色器前缀只写了 `precision mediump sampler2DArray;`，没有 `sampler3D`。GLSL3 且已声明 `out vec4 fragColor` 时，云片元仍报：
+  - `'sampler3D' : No precision specified`
+  - `'linearDepth' : no matching overloaded function found`
+  补上 `precision highp sampler3D;` 并定义 `linearDepth` 后，云片元编译通过。只补精度、不定义 `linearDepth` 时，后一条错误仍在。
+- **唯一建议口径**：云片元在 `precision highp float;` 之后增加 `precision highp sampler3D;`，并写明：
+  ```glsl
+  uniform sampler3D uNoise3D;
+  uniform sampler2D uDepth;
+  uniform float uCameraNear;
+  uniform float uCameraFar;
+  float linearDepth(float d) {
+    float z = d * 2.0 - 1.0;
+    return (2.0 * uCameraNear * uCameraFar) / (uCameraFar + uCameraNear - z * (uCameraFar - uCameraNear));
+  }
+  ```
+  `uCameraNear` / `uCameraFar` 必须与当前相机一致。深度软化仍用已写的 6 m。
+
+### ENV-P0-04 ｜ P0 ｜ 熔岩核心调用 `rot`，全文没有定义
+
+- **证据**：环境规范 L367：`vec2 uvB = rot(vUv * 1.7, 0.4363) + vec2(0.0, uTime * 0.022) * uFlowDir;`。全文检索 `rot` 只有这一处调用，没有函数定义。
+- **实测**：r160 GLSL3 且已声明 `out vec4 fragColor` 后，仍报 `'rot' : no matching overloaded function found`。补上 `vec2 rot(vec2 p, float a)` 后，熔岩片元编译通过。
+- **唯一建议口径**：在 `lava.frag` 中补：
+  ```glsl
+  vec2 rot(vec2 p, float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  }
+  ```
+  `0.4363` 保持为 25°。同时按 ENV-P0-01 声明 `out vec4 fragColor`。
 
 ## 二、P1 严重冲突与预算隐患
 
@@ -121,6 +173,30 @@
 
 ---
 
+
+### ENV-P1-01 ｜ P1 ｜ 环境 renderOrder 表仍把保险大招主体写成 70，与已锁定的 35 冲突
+
+- **证据**：环境规范 L56 写「其余槽位保持 VFX §1.5 原值」。§3.3 L463 写「70 | 保险大招主体」。M1-P1-06 已锁定：大招主体 renderOrder 改为 **35**，低于敌弹墨环 40，并同步改 VFX L195。
+- **说明**：§0.2 把前景层从 80 降到 8/10/12/14，这一处是对的；但同一张表把已被改掉的大招 70 又写回来。研发若按环境表实现，大招会再次画在敌弹之上。
+- **唯一建议口径**：环境规范 L56 的「其余槽位」和 L463 都改为：保险大招主体 renderOrder = **35**，亮度上限仍为线性空间 0.8。敌弹 40/41 与预警线 50 不变。
+
+### ENV-P1-02 ｜ P1 ｜ 环境预算只复算 B5 与 Boss P2，没有覆盖含火炉精的 C1/C3 和第 4 只灯笼鬼
+
+- **证据**：环境规范 L412「沿用 Boss 规范 §3.1 的最坏帧口径：B5 … 与 Boss P2」。L427 合计 B5 **105**、Boss P2 **107**，上限 ≤ 120。L429：场景到硬上限 35 时回到 113 / 115，仍 ≤ 120。磁盘文件没有 112 或 114。补充要求里的「B5 ≤ 112、Boss P2 ≤ 114、总 draw call < 120」与落盘文本不一致，本条按文件原文 105 / 107 / ≤ 120 核对。
+- **与前次结论的加总**：MF-P1-05 按场景 35、云 4 估算：C1 = 115，C3 = 118，C3 再加第 4 只未合批灯笼鬼（每只 4）约 **122 > 120**。环境规范把场景目标改为 28、云目标改为 3，相对该口径各少 7 与 1。
+  - 场景 28、云 3：C1 = 115 − 8 = **107**；C3 = 118 − 8 = **110**；C3 + 第 4 只未合批灯笼鬼 = 110 + 4 = **114**，仍 ≤ 120。
+  - 场景 28、云到硬上限 4：上述三项各 +1，最坏 **115**，仍 ≤ 120。
+  - 场景到硬上限 35、云 3：C1 = **114**；C3 = **117**；C3 + 第 4 只未合批灯笼鬼 = **121 > 120**。
+  - 场景 35、云 4：回到前次的 **122 > 120**。
+- **说明**：B5 105 与 Boss P2 107 的加法本身成立（28+12+16+3+4+8+6+6+12+10 = 105；28+12+18+3+4+8+6+6+12+10 = 107）。冲突不在这两行，而在「最坏帧」漏掉 C1/C3。目标预算下第 4 只灯笼鬼可以压回 120 以内；场景一旦顶到硬上限 35，未合批的第 4 只灯笼鬼仍会超 120。环境规范没有写这条，也没有要求灯笼鬼合批。
+- **唯一建议口径**：环境规范 §3.2 增补 C1、C3、以及 C2+C3 重叠导致灯笼鬼 4 只的三行，分别给出场景 28 / 云 3 与场景 35 / 云 4 两套合计。灯笼鬼同屏池上限按 MF-P1-05 改为 4，并强制 `InstancedMesh` 合批，使 4 只合计仍为 4 个 draw call。合批后，场景 35、云 4 时 C3 为 118，不再加 4。提审记录附 C3 的 `renderer.info.render.calls`。
+
+### ENV-P1-03 ｜ P1 ｜ 地标 inkRim 没有写注入点，照抄主角规范会再次编译失败
+
+- **证据**：环境规范 L266：地标使用 `MeshStandardMaterial`，接入 PMREM，并挂 inkRim。没有写 `onBeforeCompile` 的注入位置。主角规范 L431 把 inkRim 插在 `lights_fragment_end` 之后，已由 MF-P0-01 实测失败：`outgoingLight` 尚未声明。锁定口径是插在 `#include <opaque_fragment>` 之前。
+- **说明**：环境规范本身没有 `outgoingLight`、`vWorldPos`、`onBeforeCompile` 代码，也没有 `scene.environmentIntensity`。风险是实现者会复用主角规范里已经失败的注入点。
+- **唯一建议口径**：L266 补一句：地标 inkRim 的 `onBeforeCompile` 只允许在 `#include <opaque_fragment>` 之前注入，禁止插在 `#include <lights_fragment_end>` 之后。环境强度继续用 `material.envMapIntensity`，不要写 r160 不存在的 `scene.environmentIntensity`（见 MF-P2-04）。
+
 ## 三、P2 细节打磨与规范补齐
 
 ### MF-P2-01 ｜ P2 ｜ 主角三角面区间在汇总表与分角色预算中下限不一致
@@ -169,6 +245,17 @@
 
 ---
 
+
+### ENV-P2-01 ｜ P2 ｜ 前景火星单粒不透明度上限写成 0.55，高于已建议锁定的 0.35
+
+- **证据**：环境规范 L258：火星「加法混合但不透明度 ≤ 0.55」。M1-P1-05 的唯一建议是单粒不透明度 ≤ 0.35，并限制在画面边缘。同条 REJECT 条件是：不透明度 > 0.35 **且** 铺进弹幕主通道。环境规范把生成限制在中央 62% × 68% 之外，进入中央的粒子 0.15 s 内降到 0，因此 0.55 本身不构成该条 REJECT。
+- **唯一建议口径**：前景火星单粒不透明度上限改为 **≤ 0.35**，边缘带限制与 0.15 s 淡出保留。烟缕已写 ≤ 0.30，不用改。
+
+### ENV-P2-02 ｜ P2 ｜ 环境返修优先级把部分验收项标成「锦上添花，不阻塞红线」
+
+- **证据**：环境规范 §4.1 L508：「P2 | 符咒石碑浮动相位、栈道断板、吊桥缺板、妖云漩涡收束细节、云海震颤的频率微调 | 锦上添花，不阻塞红线」。验收表第 4 项把符咒石碑与栈道标为 P2。用户要求所有审查问题都必须改完才能通过，P2 也不能跳过。
+- **唯一建议口径**：删除「不阻塞红线」。§4.1 的 P0 / P1 / P2 只表示返修先后，不表示可以不改。第 4 项未通过时同样不得提审通过。
+
 ## 四、已核对一致项速览
 
 | 项目 | 新规范位置 | 对照来源 | 结论 |
@@ -198,11 +285,16 @@
 | 未引入独立 HP 血条、Focus 键；Boss「血条」指 Boss 自身血条 | Boss L90 | 已裁决基线 1、6 | 一致 |
 | 破甲顿帧 50 ms，未写全场暂停 | Boss L26、L228 | 已裁决基线 4 | 一致 |
 
+| 环境 §0.2 远景云 8、中景云 10、前景烟缕 12、前景火星 14 | 环境 L56、L453–456 | 敌弹 40/41、预警线 50；白龙马缎带 20 | 通过。8 < 10 < 12 < 14 < 20 < 40 < 50。与建议槽位 5 不同，但前景在云 10 之后，且 REJECT 条件是 ≥ 敌弹或 ≥ 预警线，14 不触发 |
+| 环境近距淡出 18 m 开始、3 m 完全透明 | 环境 L57、L306、L340 | VFX 云 `smoothstep(3.0, 8.0, vCamDist)` | 通过。三处都是 `smoothstep(3.0, 18.0, vCamDist)`，比 VFX 的 8 m 更严，内部一致 |
+| 环境 B5 105、Boss P2 107，均 ≤ 120 | 环境 L427–429、L498 | Boss 规范 113 / 115；全场 ≤ 120 | 这两行算术成立。C1/C3 与第 4 只灯笼鬼未计入，见 ENV-P1-02。磁盘没有 112 / 114 |
+| 环境规范无 `#version 300 es`、无 `vWorldPos`、无 `outgoingLight`、无 `scene.environmentIntensity`、无 `onBeforeCompile` 代码 | 环境全文检索 | P0-2；MF-P0-01；MF-P2-04 | 这几项没有直接写错。真正的编译失败是 `fragColor` 未声明、天穹 `fbm` 重载、`sampler3D` 精度、`linearDepth` 与 `rot` 未定义，见 ENV-P0-01 至 ENV-P0-04 |
+
 ---
 
 ## 五、给研发的纠偏顺序
 
-1. 先改两条 P0：主角规范 L431 的 inkRim 注入点；Boss 规范两段裂纹 shader 的声明与函数定义。改完后在 Three r160 / WebGL2 下首次加载 Console 必须 0 Shader Error。
-2. 再改 6 条 P1：剪影 1 秒、八戒头身比例外、`uCrackIntensity` 终点 1、返修优先级不作为验收分级、灯笼鬼池上限 4 并补 C1/C3 预算、妖兵预算表补火炉精。
-3. 7 条 P2 同步改完再提审。按用户要求，P2 也必须闭环，不得延后。
+1. 先改 6 条 P0：主角规范 L431 的 inkRim 注入点；Boss 规范两段裂纹 shader 的声明与函数定义；环境三段核心补 `out vec4 fragColor`；天穹 `fbm` 改为 `vec3`；云补 `precision highp sampler3D` 与 `linearDepth`；熔岩补 `rot`。改完后在 Three r160 / WebGL2 下首次加载 Console 必须 0 Shader Error。
+2. 再改 9 条 P1：剪影 1 秒、八戒头身比例外、`uCrackIntensity` 终点 1、返修优先级不作为验收分级、灯笼鬼池上限 4 并补 C1/C3 预算、妖兵预算表补火炉精、大招主体改回 35、环境预算补 C1/C3 与第 4 只灯笼鬼、地标 inkRim 写明注入点。
+3. 9 条 P2 同步改完再提审。按用户要求，P2 也必须闭环，不得延后。
 4. 第一版实机回来后，按 `m1-manual-review-sheet.md` 第三节逐角复验面部、服饰层次、剪影与材质，并附本报告各条的修改证据。

@@ -1,0 +1,118 @@
+{
+  "errors": [],
+  "perf": {
+    "avgMs": 234.2211111111049,
+    "p99Ms": 20839.799999999814,
+    "fps": 4.269469969022737,
+    "low": 0.047985105423277045,
+    "dpr": 1,
+    "info": {
+      "screen": "play",
+      "hero": "wukong",
+      "lives": 3,
+      "power": 4,
+      "bombs": 3,
+      "score": 0,
+      "pos": [
+        0,
+        16,
+        -1143.85
+      ],
+      "foes": 0,
+      "bullets": 24,
+      "boss": 2,
+      "fps": 60,
+      "ready": true
+    }
+  },
+  "perfDpr15": {
+    "avgMs": 413.5044444444486,
+    "p99Ms": 18476,
+    "fps": 2.418353692288652,
+    "low": 0.054124269322364145,
+    "dpr": 1.5
+  },
+  "arc": {
+    "hx": 960,
+    "hy": 618.2455619179165,
+    "arc": {
+      "left": 904,
+      "top": 673.71875,
+      "w": 112,
+      "h": 72
+    },
+    "dist": 91.47318808208354,
+    "opacity": "0.9"
+  },
+  "boss": {
+    "phase2": {
+      "screen": "play",
+      "hero": "wukong",
+      "lives": 3,
+      "power": 4,
+      "bombs": 3,
+      "score": 0,
+      "pos": [
+        0,
+        16,
+        -1167.16
+      ],
+      "foes": 0,
+      "bullets": 30,
+      "boss": 2,
+      "fps": 60,
+      "ready": true
+    },
+    "phase3": {
+      "screen": "play",
+      "hero": "wukong",
+      "lives": 3,
+      "power": 4,
+      "bombs": 3,
+      "score": 0,
+      "pos": [
+        0,
+        13.26,
+        -1148.06
+      ],
+      "foes": 0,
+      "bullets": 12,
+      "boss": 3,
+      "fps": 60,
+      "ready": true
+    }
+  },
+  "recapture": "boss2 and boss3 recaptured after telegraph volume fix; boss1 reused from 18:36 recapture",
+  "artifacts": [
+    "01-title-select.png",
+    "02-heroes-showcase.png",
+    "03-combat-flight.png",
+    "04-charge-and-bomb.png",
+    "05-boss-fight.png",
+    "06-contact-sheet.png",
+    "qa-report.json"
+  ],
+  "webBuild": {
+    "dist": "/agent/repos/tmp-31c41830d7e01275/dist",
+    "site": "/agent/repos/tmp-31c41830d7e01275/release/site",
+    "preview": "http://127.0.0.1:5455/",
+    "favicon": {
+      "/favicon.ico": 200,
+      "/icons/favicon-32.png": 200,
+      "/icons/favicon-64.png": 200
+    },
+    "smoke": {
+      "errors": [],
+      "title": "title",
+      "combatBullets": 86,
+      "combatFoes": 5
+    },
+    "exe": "skipped by user request"
+  },
+  "notes": [
+    "网页版构建已通过，标题与战斗冒烟零报错。",
+    "本机 SwiftShader 1080p 帧耗时见 perf / perfDpr15，未达到 60 FPS 验收线。",
+    "四主角与牛魔王模型仍偏粗糙，精修留待下一轮。",
+    "第三阶段吐息预警带仍会罩住白牛正面。"
+  ]
+}
