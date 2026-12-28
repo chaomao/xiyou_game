@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="A">
+  <title>seal-a</title>
+  <defs>
+    <linearGradient id="seal-a-ink" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#B82318"/>
+      <stop offset="0.55" stop-color="#B82318"/>
+      <stop offset="1" stop-color="#8E1A12"/>
+    </linearGradient>
+    <radialGradient id="seal-a-press" cx="0.42" cy="0.38" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#3A0606" stop-opacity="0.22"/>
+    </radialGradient>
+    <filter id="seal-a-distress" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="9" result="seal-a-warpnoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="seal-a-warpnoise" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="seal-a-warped"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.11 0.14" numOctaves="4" seed="20" result="seal-a-grain"/>
+      <feColorMatrix in="seal-a-grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  16 0 0 0 -5.5" result="seal-a-grainmask"/>
+      <feComposite in="seal-a-warped" in2="seal-a-grainmask" operator="in" result="seal-a-grained"/>
+      <feTurbulence type="turbulence" baseFrequency="0.9" numOctaves="2" seed="32" result="seal-a-fine"/>
+      <feColorMatrix in="seal-a-fine" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  10 0 0 0 -1.2" result="seal-a-finemask"/>
+      <feComposite in="seal-a-grained" in2="seal-a-finemask" operator="in"/>
+    </filter>
+    <mask id="seal-a-voidmask" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/>
+      <path d="M230.2 108.1 L232.3 103.7 L236.1 104.8 L236.5 109.9 L232.9 112 Z" fill="#000" opacity="0.8"/>
+      <path d="M237.4 26.8 L232.7 25 L234.4 21.9 L240.1 21.9 L242 24.9 L237.4 26.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M85.4 116.8 L84.4 112.8 L89.3 110.9 L93.2 113.7 L90.8 117.4 L85.4 116.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M133.1 34.6 L128.7 31.2 L130.3 25.5 L135.6 25.4 Z" fill="#000" opacity="0.8"/>
+      <path d="M213 237.4 L210.1 238.7 L208 236.1 L209.7 233.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M97.3 36 L91.3 33.9 L92 28.9 L98.5 27.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M32.6 97.7 L28.6 95.9 L29.5 92.2 L34 91.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M25.4 155.7 L24.5 151.7 L31 150.1 L35.9 153 L32.4 156.4 Z" fill="#000" opacity="0.8"/>
+      <path d="M29.4 71.6 L23.1 75 L17.2 71.3 L19.8 65.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M104.3 73 L100 69.7 L103.3 65.9 L109.6 66.8 L110.2 71.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M80.5 33.4 L77 30.5 L78.4 26 L82.6 26 L84 30.5 L80.5 33.4 Z" fill="#000" opacity="0.8"/>
+      <path d="M30.6 165.3 L27.5 161.1 L33.1 157.9 L39.7 160.2 L38.2 164.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M115.1 242.3 L111.6 239.9 L112.1 234.6 L115.9 233.7 L117.7 238.4 L115.1 242.3 Z" fill="#000" opacity="0.8"/>
+      <path d="M80 132.4 L78.1 127.4 L80.8 123.3 L84.3 125.6 Z" fill="#000" opacity="0.8"/>
+      <path d="M124.5 18.8 L124.4 13.6 L128.1 11.9 L130.5 16 Z" fill="#000" opacity="0.8"/>
+      <path d="M230.4 28.8 L225.7 25.6 L227.5 20.4 L233.3 20.4 L235.1 25.6 L230.4 28.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M211.5 241.1 L203.8 241.8 L199.7 239.2 L204.8 236.9 L212.1 238 Z" fill="#000" opacity="0.8"/>
+      <path d="M161.6 69.8 L163.6 67.6 L167.6 68.2 L168 70.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M27.3 214.6 L20.8 213.6 L20.3 209.1 L26.4 207.4 L30.7 210.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M176.9 190.5 L173.1 192.5 L169.4 190.5 L170.9 187.3 L175.4 187.3 L176.9 190.5 Z" fill="#000" opacity="0.8"/>
+      <path d="M162.5 138 L157.8 140.5 L153.5 137.6 L155.5 133.3 Z" fill="#000" opacity="0.8"/>
+      <path d="M24.9 139.2 L26.7 135 L30.2 136.1 L30.5 141 L27.2 142.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M97 231.6 L93.7 229.6 L96.7 227.5 L101.9 228.2 L102.1 230.8 L97 231.6 Z" fill="#000" opacity="0.8"/>
+      <path d="M190.6 232.6 L185.4 228.4 L189.7 223.9 L197.6 225.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M229.6 29.9 L223.6 30.9 L219.9 28.3 L223.5 25.8 Z" fill="#000" opacity="0.8"/>
+      <path d="M217 232.4 L217.2 227.2 L223.6 225.8 L227.3 230.1 L223.2 234.2 Z" fill="#000" opacity="0.8"/>
+      <path d="M20.6 236.9 L17.1 235 L17.1 228.5 L20.6 226.5 Z" fill="#000" opacity="0.8"/>
+      <path d="M87.6 30.4 L83.7 32.3 L79.4 30.7 L80.6 27.9 Z" fill="#000" opacity="0.8"/>
+      <path d="M126.1 195.8 L118.5 196.5 L115.3 190.8 L121 186.6 L127.6 189.7 Z" fill="#000" opacity="0.8"/>
+      <path d="M23.9 60.8 L17 62.2 L13 57.9 L17.5 53.9 L24.2 55.7 L23.9 60.8 Z" fill="#000" opacity="0.8"/>
+    </mask>
+  </defs>
+  <g transform="rotate(2 128 128)" filter="url(#seal-a-distress)" mask="url(#seal-a-voidmask)">
+    <path d="M218 20 L222.7 20.6 L227 22.4 L230.7 25.3 L233.6 29 L235.4 33.3 L236 38 L236 218 L235.4 222.7 L233.6 227 L230.7 230.7 L227 233.6 L222.7 235.4 L218 236 L38 236 L33.3 235.4 L29 233.6 L25.3 230.7 L22.4 227 L20.6 222.7 L20 218 L20 38 L20.6 33.3 L22.4 29 L25.3 25.3 L29 22.4 L33.3 20.6 L38 20 Z M213 31 L216.1 31.4 L219 32.6 L221.5 34.5 L223.4 37 L224.6 39.9 L225 43 L225 213 L224.6 216.1 L223.4 219 L221.5 221.5 L219 223.4 L216.1 224.6 L213 225 L43 225 L39.9 224.6 L37 223.4 L34.5 221.5 L32.6 219 L31.4 216.1 L31 213 L31 43 L31.4 39.9 L32.6 37 L34.5 34.5 L37 32.6 L39.9 31.4 L43 31 Z" fill="url(#seal-a-ink)" fill-rule="evenodd"/>
+    <path d="M209 38 L211.3 38.3 L213.5 39.2 L215.4 40.6 L216.8 42.5 L217.7 44.7 L218 47 L218 209 L217.7 211.3 L216.8 213.5 L215.4 215.4 L213.5 216.8 L211.3 217.7 L209 218 L47 218 L44.7 217.7 L42.5 216.8 L40.6 215.4 L39.2 213.5 L38.3 211.3 L38 209 L38 47 L38.3 44.7 L39.2 42.5 L40.6 40.6 L42.5 39.2 L44.7 38.3 L47 38 Z M205 44 L206.8 44.2 L208.5 44.9 L209.9 46.1 L211.1 47.5 L211.8 49.2 L212 51 L212 205 L211.8 206.8 L211.1 208.5 L209.9 209.9 L208.5 211.1 L206.8 211.8 L205 212 L51 212 L49.2 211.8 L47.5 211.1 L46.1 209.9 L44.9 208.5 L44.2 206.8 L44 205 L44 51 L44.2 49.2 L44.9 47.5 L46.1 46.1 L47.5 44.9 L49.2 44.2 L51 44 Z" fill="url(#seal-a-ink)" fill-rule="evenodd"/>
+    <path d="M106 60 L150 60 L190 196 L161 196 L153 162 L103 162 L95 196 L66 196 Z M128 88 L142 138 L114 138 Z" fill="url(#seal-a-ink)" fill-rule="evenodd"/>
+    <path d="M218 20 L222.7 20.6 L227 22.4 L230.7 25.3 L233.6 29 L235.4 33.3 L236 38 L236 218 L235.4 222.7 L233.6 227 L230.7 230.7 L227 233.6 L222.7 235.4 L218 236 L38 236 L33.3 235.4 L29 233.6 L25.3 230.7 L22.4 227 L20.6 222.7 L20 218 L20 38 L20.6 33.3 L22.4 29 L25.3 25.3 L29 22.4 L33.3 20.6 L38 20 Z" fill="url(#seal-a-press)"/>
+  </g>
+</svg>
